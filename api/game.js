@@ -293,7 +293,7 @@ export function createApi({ db, verify, secret, now = () => Date.now(), adminEma
   };
 
   const polls = createPolls({ db, load, Fail, now });
-  const { publishRelease, ...announcements } = createAnnouncements({ db, Fail, now });
+  const { publishRelease, removeReleases, ...announcements } = createAnnouncements({ db, Fail, now });
 
   const actions = {
     ...social,
@@ -484,9 +484,9 @@ export function createApi({ db, verify, secret, now = () => Date.now(), adminEma
   const releaseAllowed = token => !!releaseSecret && !!token && timingSafeEqual(digest(token), digest(releaseSecret));
 
   return async function handle(token, body) {
-    if (body && body.action === 'publishRelease') {
+    if (body && (body.action === 'publishRelease' || body.action === 'removeReleases')) {
       if (!releaseAllowed(token)) throw new Fail(403, 'secret');
-      return publishRelease(body);
+      return body.action === 'publishRelease' ? publishRelease(body) : removeReleases(body);
     }
     const user = await verify(token);
     if (!user) throw new Fail(401, 'auth');
