@@ -36,6 +36,7 @@ const EMPTY = {
   news: 'No news yet.'
 };
 const LIMITS = { title: 120, body: 1500 };
+const PAGE_SIZE = 10;
 const RELEASES = 'https://github.com/gabriellongshaw/Dash/releases/tag/';
 
 const PLUS =
@@ -87,6 +88,12 @@ document.addEventListener('DOMContentLoaded', () => {
   let loadedKey = null;
   let composerBuilt = false;
   const seen = new Set();
+  let page = 1;
+  const pager = make('nav', 'ann-pager hidden');
+  pager.setAttribute('aria-label', 'Announcement pages');
+  const pageNote = make('span', 'sr-only');
+  pageNote.setAttribute('aria-live', 'polite');
+  list.after(pager);
 
   tabs.style.setProperty('--count', FILTERS.length);
 
@@ -253,7 +260,7 @@ document.addEventListener('DOMContentLoaded', () => {
           data = { ...data, items: data.items.filter(other => other.id !== item.id) };
           await exitRow(el);
           el.remove();
-          if (!visible().length) renderList();
+          renderList();
         })
       );
       view.appendChild(tools);
@@ -270,6 +277,7 @@ document.addEventListener('DOMContentLoaded', () => {
     filters: SHOWS,
     onChange: reason => {
       if (reason !== 'query') seen.clear();
+      page = 1;
       renderList();
     }
   });
@@ -293,9 +301,64 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  function pageNumbers(current, total) {
+    const wanted = new Set([1, total, current - 1, current, current + 1].filter(n => n >= 1 && n <= total));
+    const out = [];
+    let last = 0;
+    [...wanted].sort((a, b) => a - b).forEach(n => {
+      if (n - last > 1) out.push(0);
+      out.push(n);
+      last = n;
+    });
+    return out;
+  }
+
+  function goTo(next) {
+    page = next;
+    seen.clear();
+    renderList();
+    tools.el.scrollIntoView({ block: 'start' });
+  }
+
+  function renderPager(total) {
+    pager.replaceChildren();
+    setShown(pager, total > 1);
+    if (total <= 1) return;
+    const step = (label, aria, target, disabled) => {
+      const el = make('button', 'ann-page ann-page-step', label);
+      el.type = 'button';
+      el.setAttribute('aria-label', aria);
+      el.disabled = disabled;
+      el.addEventListener('click', () => goTo(target));
+      return el;
+    };
+    pager.appendChild(step('Prev', 'Previous page', page - 1, page <= 1));
+    pageNumbers(page, total).forEach(n => {
+      if (!n) {
+        const gap = make('span', 'ann-page-gap', '…');
+        gap.setAttribute('aria-hidden', 'true');
+        pager.appendChild(gap);
+        return;
+      }
+      const el = make('button', 'ann-page', String(n));
+      el.type = 'button';
+      el.setAttribute('aria-label', `Page ${n}`);
+      if (n === page) {
+        el.classList.add('on');
+        el.setAttribute('aria-current', 'page');
+      }
+      el.addEventListener('click', () => goTo(n));
+      pager.appendChild(el);
+    });
+    pager.appendChild(step('Next', 'Next page', page + 1, page >= total));
+    pageNote.textContent = `Page ${page} of ${total}`;
+    pager.appendChild(pageNote);
+  }
+
   function renderList() {
     list.replaceChildren();
     if (!loaded) {
+      renderPager(0);
       if (failed || profile.session.status === 'unavailable') {
         list.appendChild(make('p', 'quest-empty', 'Could not load announcements.'));
         if (failed) list.appendChild(button('Try again', 'tertiary-button', () => load()));
@@ -303,11 +366,14 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
     const items = visible();
+    const total = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+    page = Math.min(Math.max(1, page), total);
+    renderPager(items.length ? total : 0);
     if (!items.length) {
       list.appendChild(make('p', 'quest-empty reveal', tools.active() ? 'No matches.' : EMPTY[filter]));
       return;
     }
-    items.forEach((item, i) => list.appendChild(card(item, i)));
+    items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).forEach((item, i) => list.appendChild(card(item, i)));
   }
 
   function buildComposer() {
@@ -361,6 +427,7 @@ document.addEventListener('DOMContentLoaded', () => {
       tab.setAttribute('aria-selected', String(on));
     });
     seen.clear();
+    page = 1;
     renderList();
   }
 
