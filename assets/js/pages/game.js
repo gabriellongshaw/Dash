@@ -1,16 +1,19 @@
 import { Game } from '../components/game.js';
 import { ThirdPersonGame } from '../components/thirdperson.js';
-import { getMode } from '../core/mode.js';
+import { getMode, setMode } from '../core/mode.js';
+import { controls, createInput, keyName } from '../core/controls.js';
 import { onThemeChange, detectTouch } from '../core/theme.js';
 import { profile } from '../core/profile.js';
 import { resolveLook, resolveWorld } from '../core/cosmetics.js';
-import { signInFlow } from '../components/account.js';
 import { initPageFadeIn, navigateTo } from '../core/transition.js';
 import { countTo, hideEl, setShown, showEl } from '../core/motion.js';
 import { initGraphics } from '../core/graphics.js';
 import { initAudio, audio } from '../core/audio.js';
 import { mountSound } from '../components/sound.js';
 import { ads } from '../core/ads.js';
+import { mountPowerHud } from '../components/powerhud.js';
+import { showToast, signInFlow } from '../components/account.js';
+import { findAchievement } from '../core/achievements.js';
 
 const $ = id => document.getElementById(id);
 
@@ -25,10 +28,28 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const third = getMode() === 'third';
   document.body.classList.toggle('mode-third', third);
+  const hintSub = $('start-hint').querySelector('.hint-sub');
   if (third) {
-    $('start-hint').querySelector('.hint-sub').innerHTML =
-      '<span class="desktop-only">&larr; &rarr; change lane &middot; Space / &uarr; jump &middot; &darr; slide</span><span class="touch-only">Swipe to move, jump or slide &middot; tap to jump</span>';
+    const touch = document.createElement('span');
+    touch.className = 'touch-only';
+    touch.textContent = 'Swipe to move, jump or slide \u00b7 tap to jump';
+    const desktop = document.createElement('span');
+    desktop.className = 'desktop-only';
+    hintSub.replaceChildren(desktop, touch);
   }
+  const firstKey = name => keyName(controls.keys(name).find(Boolean) || '') || 'unbound';
+  function renderHint() {
+    const desktop = hintSub.querySelector('.desktop-only');
+    const jump = `${firstKey('jump')} jump`;
+    const slide = `${firstKey('slide')} slide`;
+    desktop.textContent = third
+      ? `${firstKey('left')} ${firstKey('right')} change lane \u00b7 ${jump} \u00b7 ${slide}`
+      : `${jump} \u00b7 ${slide} \u00b7 double jump in the air`;
+    const start = $('start-hint').querySelector('.hint-title .desktop-only');
+    if (start) start.textContent = `Press ${firstKey('jump')} to start`;
+  }
+  renderHint();
+  controls.subscribe(renderHint);
 
   const scoreEl = $('score');
   const bestEl = $('best');
@@ -45,6 +66,8 @@ document.addEventListener('DOMContentLoaded', () => {
   let showDouble = null;
   const doubleBtn = $('double-btn');
 
+  const powerHud = mountPowerHud($('power-hud'), $('power-live'));
+
   const bestOf = () => (third ? profile.state.bestThird : profile.state.best);
   bestEl.textContent = `Best ${bestOf()}`;
 
@@ -53,6 +76,8 @@ document.addEventListener('DOMContentLoaded', () => {
     best: bestOf(),
     getLook: () => resolveLook(profile.state.equipped),
     getWorld: () => resolveWorld(profile.state.equipped.world),
+    getPowerLevels: () => profile.state.powerups,
+    onPower: list => powerHud.update(list),
     hints: () => profile.state.best === 0 && profile.state.bestThird === 0,
     onScore(score, coins) {
       scoreEl.textContent = score;
@@ -64,6 +89,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     },
     onOver(result) {
+      powerHud.clear();
       profile.recordRun({ ...result, mode: third ? 'third' : 'side' });
       bestEl.textContent = `Best ${bestOf()}`;
       showQuestNote();
@@ -164,6 +190,7 @@ document.addEventListener('DOMContentLoaded', () => {
     hideEl(pauseOverlay);
     hideEl(overOverlay);
     audio.duck(0.6);
+    powerHud.clear();
     profile.beginRun();
     game.start();
   }
@@ -310,29 +337,40 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  window.addEventListener('keydown', e => {
-    const jumpKey = e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW';
-    const slideKey = e.code === 'ArrowDown' || e.code === 'KeyS';
-    const leftKey = e.code === 'ArrowLeft' || e.code === 'KeyA';
-    const rightKey = e.code === 'ArrowRight' || e.code === 'KeyD';
-    if (jumpKey || slideKey || leftKey || rightKey) e.preventDefault();
-    if (e.repeat) return;
-    if (jumpKey) {
+  function press(name) {
+    if (name === 'jump') {
       if (game.state === 'paused') resumeGame();
       else action();
-    } else if (slideKey) {
+    } else if (name === 'slide') {
       game.slide(true);
-    } else if ((leftKey || rightKey) && game.move) {
-      game.move(leftKey ? -1 : 1);
-    } else if (e.code === 'KeyP' || e.code === 'Escape') {
-      togglePause();
-    } else if (e.code === 'Enter' && game.state === 'over' && overReady) {
+    } else if (name === 'left' || name === 'right') {
+      if (game.move) game.move(name === 'left' ? -1 : 1);
+    } else if (name === 'pause') {
+      if (game.state === 'playing' || game.state === 'paused' || counting) togglePause();
+    } else if (name === 'camera') {
+      switchView();
+    }
+  }
+
+  function release(name) {
+    if (name === 'slide') game.slide(false);
+  }
+
+  function switchView() {
+    if (game.state === 'playing' || counting) return;
+    setMode(third ? 'classic' : 'third');
+    location.reload();
+  }
+
+  createInput({ press, release });
+  document.addEventListener('dash:controls-open', () => pauseGame && pauseGame());
+
+  window.addEventListener('keydown', e => {
+    if (controls.capturing) return;
+    if (e.code === 'Enter' && game.state === 'over' && overReady) {
+      e.preventDefault();
       restart();
     }
-  });
-
-  window.addEventListener('keyup', e => {
-    if (e.code === 'ArrowDown' || e.code === 'KeyS') game.slide(false);
   });
 
   const slideBtn = $('btn-slide');
@@ -383,6 +421,13 @@ document.addEventListener('DOMContentLoaded', () => {
   $('over-shop-btn').addEventListener('click', () => navigateTo('../shop/'));
   $('over-signin').addEventListener('click', () => signInFlow());
   $('over-quests-btn').addEventListener('click', () => navigateTo('../quests/'));
+
+  profile.onUnlock(ids => {
+    ids.forEach((id, i) => {
+      const a = findAchievement(id);
+      if (a) setTimeout(() => showToast(`Achievement: ${a.name} (+${a.reward} coins)`), i * 1800);
+    });
+  });
 
   profile.subscribe(() => {
     game.setLook(resolveLook(profile.state.equipped));

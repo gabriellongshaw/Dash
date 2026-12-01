@@ -183,3 +183,100 @@ body.touch.mode-third .controls {
 .control-jump.held {
   background: var(--runner-dark);
 }
+.power-hud {
+  position: absolute;
+  top: calc(max(10px, env(safe-area-inset-top)) + clamp(3rem, 11vmin, 3.9rem));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  max-width: calc(100% - 24px);
+  pointer-events: none;
+  z-index: 9;
+}
+
+.power-chip {
+  --tint: var(--accent-fill);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 92px;
+  padding: 5px 11px 9px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tint) 30%, rgba(8, 14, 12, 0.7));
+  border: 1px solid color-mix(in srgb, var(--tint) 70%, transparent);
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  animation: powerIn 0.25s cubic-bezier(0.33, 1, 0.68, 1) both;
+}
+
+.power-chip.low {
+  animation: powerLow 0.5s ease-in-out infinite alternate;
+}
+
+.power-chip-dot {
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--tint);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85);
+}
+
+.power-chip-time {
+  margin-left: auto;
+  opacity: 0.9;
+}
+
+.power-chip-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.power-chip-bar i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  transform-origin: left;
+  background: var(--tint);
+}
+
+.power-hud-pop {
+  position: absolute;
+  left: 50%;
+  top: 28%;
+  transform: translateX(-50%);
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: rgba(8, 14, 12, 0.72);
+  color: #ffffff;
+  font-weight: 800;
+  pointer-events: none;
+  animation: powerPop 1s ease both;
+  z-index: 9;
+}
+
+@keyframes powerIn {
+  from { opacity: 0; transform: translateY(-6px) scale(0.92); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes powerLow {
+  from { opacity: 1; }
+  to { opacity: 0.55; }
+}
+
+@keyframes powerPop {
+  0% { opacity: 0; transform: translate(-50%, 8px) scale(0.9); }
+  15% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -14px); }
+}

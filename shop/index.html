@@ -15,6 +15,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="icon" type="image/svg+xml" href="../assets/images/icon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="../assets/images/icon-192.png">
+  <link rel="apple-touch-icon" href="../assets/images/apple-touch-icon.png">
+  <link rel="manifest" href="../manifest.json">
   <link rel="stylesheet" href="../assets/css/variables.css">
   <link rel="stylesheet" href="../assets/css/fonts.css">
   <link rel="stylesheet" href="../assets/css/main.css">
@@ -40,12 +43,13 @@
           <span>Sign in to keep your coins and items on every device.</span>
           <button class="tertiary-button" id="note-signin">Sign in</button>
         </p>
-        <div class="tabs" id="tabs" role="tablist">
+        <div class="tabs tabs-5" id="tabs" role="tablist">
           <span class="tab-pill" aria-hidden="true"></span>
           <button class="tab active" data-kind="skin" role="tab" aria-selected="true">Colours</button>
           <button class="tab" data-kind="char" role="tab" aria-selected="false">Characters</button>
           <button class="tab" data-kind="hat" role="tab" aria-selected="false">Hats</button>
           <button class="tab" data-kind="world" role="tab" aria-selected="false">Worlds</button>
+          <button class="tab" data-kind="power" role="tab" aria-selected="false">Power-ups</button>
         </div>
         <div class="item-grid" id="item-grid"></div>
       </div>
@@ -61,7 +65,7 @@
         <div class="account" id="account"></div>
       </div>
     </div>
-    <div class="shop-action">
+    <div class="shop-action" id="shop-action">
       <button class="button" id="action-btn">Equip</button>
     </div>
   </div>

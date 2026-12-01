@@ -9,16 +9,21 @@ import { initGraphics } from '../core/graphics.js';
 import { initAudio, audio } from '../core/audio.js';
 import { mountSound } from '../components/sound.js';
 import { mountVersion } from '../components/version.js';
+import { MAX_LEVEL, POWERUPS, POWERUP_IDS, durationOf, upgradeCost } from '../core/powerups.js';
+import { initGamepadNav } from '../core/controls.js';
 
 const $ = id => document.getElementById(id);
 
 const KINDS = ['skin', 'char', 'hat', 'world'];
 const LISTS = { skin: SKINS, char: CHARACTERS, hat: HATS, world: WORLDS };
+const TABS = [...KINDS, 'power'];
+const GLYPH = { magnet: 'M', shield: 'S', multiplier: 'x2' };
 
 document.addEventListener('DOMContentLoaded', () => {
   detectTouch();
   initGraphics();
   initPageFadeIn();
+  initGamepadNav();
   profile.init();
   initAudio(1);
   mountSound(document.querySelector('.shop-bar-right'), { first: true });
@@ -70,7 +75,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function markDirty() {
-    for (const k in panes) panes[k].dirty = true;
+    for (const k in panes) if (!panes[k].custom) panes[k].dirty = true;
   }
 
   function paintPane(pane, shouldContinue, schedule) {
@@ -126,9 +131,88 @@ document.addEventListener('DOMContentLoaded', () => {
     return { el, kind: k, dirty: true };
   }
 
+  function buildPowerPane() {
+    const el = document.createElement('div');
+    el.className = 'power-pane';
+    el.setAttribute('role', 'list');
+    const rows = {};
+    for (const id of POWERUP_IDS) {
+      const def = POWERUPS[id];
+      const card = document.createElement('div');
+      card.className = 'power-card';
+      card.setAttribute('role', 'listitem');
+      card.style.setProperty('--tint', def.colour);
+      const icon = document.createElement('span');
+      icon.className = 'power-icon';
+      icon.setAttribute('aria-hidden', 'true');
+      icon.textContent = GLYPH[id];
+      const name = document.createElement('span');
+      name.className = 'power-name';
+      name.textContent = def.name;
+      const blurb = document.createElement('span');
+      blurb.className = 'power-blurb';
+      blurb.textContent = def.blurb;
+      const levels = document.createElement('span');
+      levels.className = 'power-levels';
+      for (let i = 0; i < MAX_LEVEL; i++) levels.appendChild(document.createElement('i'));
+      const detail = document.createElement('span');
+      detail.className = 'power-detail';
+      const buy = document.createElement('button');
+      buy.className = 'secondary-button power-buy';
+      buy.addEventListener('click', () => upgrade(id, buy));
+      card.append(icon, name, buy, blurb, levels, detail);
+      el.appendChild(card);
+      rows[id] = { levels, detail, buy };
+    }
+    grid.appendChild(el);
+    return { el, kind: 'power', rows, dirty: false, custom: true };
+  }
+
+  async function upgrade(id, button) {
+    button.blur();
+    if (busy) return;
+    busy = true;
+    const result = await profile.upgradePowerup(id);
+    busy = false;
+    if (result.ok) audio.sfx('buy');
+    else {
+      audio.sfx('error');
+      showToast(result.reason === 'offline' ? 'Could not reach cloud saves. Try again.' : result.reason === 'max' ? 'Already at the top level.' : 'Not enough coins.');
+    }
+    refresh();
+  }
+
+  function refreshPower(pane) {
+    const { coins, powerups } = profile.state;
+    setCoins($('wallet'), coins);
+    for (const id of POWERUP_IDS) {
+      const row = pane.rows[id];
+      const level = powerups[id];
+      row.levels.querySelectorAll('i').forEach((bar, i) => bar.classList.toggle('on', i < level));
+      const now = durationOf(id, level);
+      const cost = upgradeCost(level);
+      row.detail.textContent = cost === null ? `Level ${level} (max) \u00b7 lasts ${now}s` : `Level ${level} \u00b7 lasts ${now}s, ${durationOf(id, level + 1)}s next`;
+      row.buy.replaceChildren();
+      row.buy.disabled = false;
+      row.buy.removeAttribute('aria-disabled');
+      if (cost === null) {
+        row.buy.textContent = 'Maxed';
+        row.buy.disabled = true;
+      } else {
+        const dot = document.createElement('span');
+        dot.className = 'coin-dot';
+        row.buy.append(dot, String(cost));
+        row.buy.setAttribute('aria-label', `Upgrade ${POWERUPS[id].name} to level ${level + 1} for ${cost} coins`);
+        if (coins < cost) row.buy.setAttribute('aria-disabled', 'true');
+      }
+    }
+    setShown(note, profile.session.status === 'out');
+  }
+
   function renderGrid() {
     for (const k in panes) panes[k].el.hidden = k !== kind;
-    if (!panes[kind]) panes[kind] = buildPane(kind);
+    $('shop-action').hidden = kind === 'power';
+    if (!panes[kind]) panes[kind] = kind === 'power' ? buildPowerPane() : buildPane(kind);
     panes[kind].el.hidden = false;
     grid.dataset.kind = kind;
     refresh();
@@ -152,6 +236,10 @@ document.addEventListener('DOMContentLoaded', () => {
   function refresh() {
     const pane = paneOf();
     if (!pane || grid.dataset.kind !== kind) return;
+    if (pane.custom) {
+      refreshPower(pane);
+      return;
+    }
     const { coins, equipped } = profile.state;
     setCoins($('wallet'), coins);
     pane.el.querySelectorAll('.item-card').forEach(card => {
@@ -161,7 +249,7 @@ document.addEventListener('DOMContentLoaded', () => {
       card.classList.toggle('selected', selected[kind] === item.id);
       card.classList.toggle('equipped', isEquipped);
       const tag = card.querySelector('.item-tag');
-      tag.innerHTML = '';
+      tag.replaceChildren();
       if (isEquipped) tag.textContent = 'Equipped';
       else if (owned) tag.textContent = 'Owned';
       else {
@@ -224,7 +312,7 @@ document.addEventListener('DOMContentLoaded', () => {
     tab.addEventListener('click', () => {
       if (kind === tab.dataset.kind) return;
       kind = tab.dataset.kind;
-      tabs.style.setProperty('--i', KINDS.indexOf(kind));
+      tabs.style.setProperty('--i', TABS.indexOf(kind));
       tabButtons.forEach(t => {
         const active = t === tab;
         t.classList.toggle('active', active);

@@ -15,6 +15,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="icon" type="image/svg+xml" href="../assets/images/icon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="../assets/images/icon-192.png">
+  <link rel="apple-touch-icon" href="../assets/images/apple-touch-icon.png">
+  <link rel="manifest" href="../manifest.json">
   <link rel="stylesheet" href="../assets/css/variables.css">
   <link rel="stylesheet" href="../assets/css/fonts.css">
   <link rel="stylesheet" href="../assets/css/main.css">
@@ -36,10 +39,12 @@
           <span>Sign in to keep your quest progress on every device.</span>
           <button class="tertiary-button" id="note-signin">Sign in</button>
         </p>
-        <div class="tabs tabs-2" id="tabs" role="tablist">
+        <section class="streak-card" id="streak" aria-label="Daily login streak"></section>
+        <div class="tabs tabs-3" id="tabs" role="tablist">
           <span class="tab-pill" aria-hidden="true"></span>
           <button class="tab active" data-scope="d" role="tab" aria-selected="true">Daily</button>
           <button class="tab" data-scope="w" role="tab" aria-selected="false">Weekly</button>
+          <button class="tab" data-scope="a" role="tab" aria-selected="false">Achievements</button>
         </div>
         <div class="board-meta"><span id="meta-left"></span><span id="meta-right"></span></div>
         <div class="quest-list" id="quest-list"></div>

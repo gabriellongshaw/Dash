@@ -11,11 +11,13 @@ import { initGraphics } from '../core/graphics.js';
 import { initAudio } from '../core/audio.js';
 import { mountSound } from '../components/sound.js';
 import { mountVersion } from '../components/version.js';
+import { initGamepadNav } from '../core/controls.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   detectTouch();
   initGraphics();
   initPageFadeIn();
+  initGamepadNav();
   profile.init();
   initAudio(1);
   mountSound(document.querySelector('.home-nav'));
@@ -29,7 +31,7 @@ document.addEventListener('DOMContentLoaded', () => {
   };
   const badge = document.getElementById('quests-badge');
   const showBadge = () => {
-    const ready = profile.readyQuests();
+    const ready = profile.readyQuests() + (profile.canView && profile.loginStatus().canClaim ? 1 : 0);
     badge.textContent = ready;
     badge.classList.toggle('hidden', ready === 0);
   };

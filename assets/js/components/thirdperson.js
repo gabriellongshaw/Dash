@@ -9,6 +9,9 @@ import { readPalette, isDark } from '../core/theme.js';
 import { clamp } from '../core/utils.js';
 import { audio } from '../core/audio.js';
 import { speedAt } from '../core/difficulty.js';
+import { POWERUPS } from '../core/powerups.js';
+import { RunStats } from './runstats.js';
+import { PICKUP_UP, drawMagnetAura, drawPickup3D, drawShieldAura } from './pickups.js';
 
 const STEP = 1 / 90;
 const HALF = 9;
@@ -31,6 +34,9 @@ const START_Z = 800;
 const FAR_DENSITY = 2.2;
 const ROLL_RATE = 7;
 const ROLL_MAX = 0.025;
+const MAGNET_Z = 360;
+const MAGNET_PULL = 8;
+const PICKUP_CLEAR = 260;
 
 export class ThirdPersonGame {
   constructor(canvas, hooks) {
@@ -50,6 +56,8 @@ export class ThirdPersonGame {
     this.runner.scaleTempo = false;
     this.spawner = new LaneSpawner();
     this.particles = new Particles();
+    this.track = new RunStats();
+    this.powerClock = 0;
     this.view = makeView();
     this.queue = [];
     this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -148,6 +156,7 @@ export class ThirdPersonGame {
     this.slideHeld = false;
     this.slideTimer = 0;
     this.particles.clear();
+    this.track.reset(this.hooks.getPowerLevels ? this.hooks.getPowerLevels() : null);
     this.world.restart();
     this.spawner.reset();
     this.runner.reset(-17, 0);
@@ -161,6 +170,7 @@ export class ThirdPersonGame {
     this.spawner.spawn(this.speed, 0, START_Z);
     this.state = 'playing';
     this.emitScore();
+    this.emitPower();
   }
 
   pause() {
@@ -181,6 +191,7 @@ export class ThirdPersonGame {
   jump() {
     if (this.state !== 'playing') return;
     const result = this.runner.jump();
+    if (result) this.track.jumped(this.dist);
     if (result === 'jump') audio.sfx('jump');
     else if (result === 'double') audio.sfx('double');
   }
@@ -196,15 +207,64 @@ export class ThirdPersonGame {
     const next = clamp(this.lane + dir, -1, 1);
     if (next === this.lane) return;
     this.lane = next;
+    this.track.lanes++;
     audio.sfx('lane');
   }
 
   emitScore() {
-    const score = Math.floor(this.dist / 30) + this.coins * 5;
+    const score = this.track.score(Math.floor(this.dist / 30) + this.coins * 5);
     if (score !== this.score) {
       this.score = score;
       this.hooks.onScore(score, this.coins);
     }
+  }
+
+  emitPower() {
+    if (this.hooks.onPower) this.hooks.onPower(this.track.power.active());
+  }
+
+  handlePowerEvents() {
+    for (const e of this.track.power.drain()) {
+      if (e.type === 'collect') audio.sfx('power');
+      else if (e.type === 'absorb') audio.sfx('shield');
+      else if (e.type === 'expire') audio.sfx('expire');
+    }
+  }
+
+  spawnPickup() {
+    const track = this.track;
+    if (!track.waiting) track.waiting = track.clock.due(this.dist / 30);
+    if (!track.waiting) return;
+    const z = this.spawner.spawnZ;
+    const free = [-1, 0, 1].filter(a => !this.spawner.obstacles.some(o => o.a <= a && a <= o.b && o.z < z + PICKUP_CLEAR && o.z + o.d > z - PICKUP_CLEAR));
+    if (!free.length) return;
+    const a = free[Math.floor(Math.random() * free.length)];
+    this.spawner.coins.push({ pk: track.waiting, x: a * LANE_W, z, up: PICKUP_UP, taken: false, ph: z * 0.011 });
+    track.waiting = null;
+  }
+
+  pullCoins(h, lo, hi) {
+    const k = Math.min(1, MAGNET_PULL * h);
+    const mid = (lo + hi) / 2;
+    for (const c of this.spawner.coins) {
+      if (c.taken || c.pk || c.z > MAGNET_Z || c.z < -20) continue;
+      c.x += (this.x - c.x) * k;
+      c.z -= c.z * k * 0.6;
+      c.up += (mid - c.up) * k;
+    }
+  }
+
+  shieldBurst() {
+    this.particles.emit(this.viewW / 2 + (this.x - this.camX()) * this.scale(), this.feetY() - 40, 18, {
+      s0: 120,
+      s1: 320,
+      l0: 0.3,
+      l1: 0.6,
+      z0: 2,
+      z1: 5,
+      color: POWERUPS.shield.colour
+    });
+    this.shake = this.reducedMotion ? 0 : 0.35;
   }
 
   die() {
@@ -227,6 +287,7 @@ export class ThirdPersonGame {
     try {
       navigator.vibrate?.(40);
     } catch {}
+    const extra = this.track.summary(this.dist);
     const score = this.score;
     const isBest = score > this.best;
     if (isBest) this.best = score;
@@ -239,7 +300,8 @@ export class ThirdPersonGame {
       jumps: this.runner.jumpCount,
       doubles: this.runner.doubleCount,
       slides: this.slides,
-      dodged: this.dodged
+      dodged: this.dodged,
+      ...extra
     });
   }
 
@@ -307,8 +369,18 @@ export class ThirdPersonGame {
     const box = runner.box();
     const lo = -(box.y + box.h);
     const hi = -box.y;
+    this.track.power.update(h);
+    this.spawnPickup();
+    if (this.track.power.has('magnet')) this.pullCoins(h, lo, hi);
     for (const o of this.spawner.obstacles) {
+      if (o.neutral) continue;
+      if (o.kind === 'drone' && runner.sliding && o.z < REACH && o.z + o.d > -REACH && this.across(o)) o.slidUnder = true;
       if (this.hits(o, lo, hi)) {
+        if (this.track.power.absorb()) {
+          o.neutral = true;
+          this.shieldBurst();
+          continue;
+        }
         this.die();
         return;
       }
@@ -317,13 +389,28 @@ export class ThirdPersonGame {
       if (!o.passed && o.z + o.d < -REACH) {
         o.passed = true;
         if (o.main) this.dodged++;
+        if (o.slidUnder) this.track.droneSlides++;
       }
     }
     for (const c of this.spawner.coins) {
       if (c.taken || Math.abs(c.z) > 22 || Math.abs(c.x - this.x) > LANE_W * 0.5) continue;
       if (c.up < lo - 8 || c.up > hi + 8) continue;
       c.taken = true;
+      if (c.pk) {
+        this.track.power.collect(c.pk);
+        this.particles.emit(this.viewW / 2 + (c.x - this.camX()) * this.scale(), this.feetY() - c.up * this.scale(), 14, {
+          s0: 60,
+          s1: 220,
+          l0: 0.3,
+          l1: 0.6,
+          z0: 2,
+          z1: 5,
+          color: POWERUPS[c.pk].colour
+        });
+        continue;
+      }
       this.coins++;
+      if (!runner.grounded) this.track.airCoins++;
       audio.sfx('coin');
       this.particles.emit(this.viewW / 2 + (c.x - this.camX()) * this.scale(), this.feetY() - c.up * this.scale(), 8, {
         s0: 40,
@@ -335,6 +422,7 @@ export class ThirdPersonGame {
         color: this.palette.coin
       });
     }
+    this.handlePowerEvents();
     this.emitScore();
   }
 
@@ -350,6 +438,11 @@ export class ThirdPersonGame {
       this.appear = Math.min(1, this.appear + dt * 2.5);
       this.shake = Math.max(0, this.shake - dt * 2.5);
       this.flash = Math.max(0, this.flash - dt * 2);
+      this.powerClock += dt;
+      if (this.state === 'playing' && this.powerClock > 0.1) {
+        this.powerClock = 0;
+        this.emitPower();
+      }
       const runner = this.runner;
       this.camPos += (this.x * LOOK - this.camPos) * Math.min(1, CAM_RATE * dt);
       const bank = this.state === 'playing' ? clamp((this.lane * LANE_W - this.x) / LANE_W, -1, 1) : 0;
@@ -417,7 +510,8 @@ export class ThirdPersonGame {
   place(ctx, item) {
     this.view.fade = this.appear;
     item.z += this.back;
-    if (item.kind) drawObstacle(ctx, this.view, item);
+    if (item.pk) drawPickup3D(ctx, this.view, item);
+    else if (item.kind) drawObstacle(ctx, this.view, item);
     else drawCoin(ctx, this.view, item);
     item.z -= this.back;
   }
@@ -441,6 +535,11 @@ export class ThirdPersonGame {
     ctx.scale(k, k);
     const lean = this.state === 'playing' ? clamp((this.lane * LANE_W - this.x) / (LANE_W * 0.6), -1, 1) : 0;
     this.runner.drawBack(ctx, this.palette, speed, this.time, this.look, lean);
+    const power = this.track.power;
+    if (power.has('magnet')) drawMagnetAura(ctx, 0, -70, 70, this.time);
+    if (power.has('shield') || power.grace > 0) {
+      drawShieldAura(ctx, 0, -70, 56, this.time, power.grace > 0 ? 1 : power.left.shield / power.span.shield);
+    }
     ctx.restore();
   }
 }

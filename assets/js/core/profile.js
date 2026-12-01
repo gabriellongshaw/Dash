@@ -2,6 +2,9 @@ import { loadFirebase } from './firebase.js';
 import { holdPage, swapPage } from './motion.js';
 import { cleanPrivacy, defaultPrivacy } from './privacy.js';
 import { findItem, kindOf } from './cosmetics.js';
+import { cleanLevels, emptyLevels } from './powerups.js';
+import { cleanLife, cleanUnlocked, emptyLife } from './achievements.js';
+import { cleanStreak, emptyStreak, streakStatus } from './streak.js';
 import {
   freshQuests,
   cleanQuests,
@@ -21,6 +24,7 @@ const COLLECTION = 'dashProfiles';
 const API_URL = 'https://dash-gamma-cyan.vercel.app/api/game';
 
 const listeners = new Set();
+const unlockListeners = new Set();
 const session = { status: 'loading', syncing: false, error: null, save: null };
 let cloud = null;
 let cloudReady = false;
@@ -38,6 +42,10 @@ const defaults = () => ({
   owned: ['skin:emerald', 'hat:none', 'char:bot', 'world:skyline'],
   equipped: { skin: 'skin:emerald', hat: 'hat:none', char: 'char:bot', world: 'world:skyline' },
   quests: freshQuests(),
+  powerups: emptyLevels(),
+  life: emptyLife(),
+  achievements: [],
+  streak: emptyStreak(),
   publicBoard: true,
   username: null,
   displayName: null,
@@ -82,6 +90,10 @@ function sanitize(raw) {
     owned: [...owned],
     equipped,
     quests: cleanQuests(data.quests),
+    powerups: cleanLevels(data.powerups),
+    life: cleanLife(data.life),
+    achievements: cleanUnlocked(data.achievements),
+    streak: cleanStreak(data.streak),
     publicBoard: data.publicBoard !== false,
     username: typeof data.username === 'string' ? data.username.toLowerCase() : null,
     displayName: typeof data.displayName === 'string' && data.displayName ? data.displayName : null,
@@ -164,6 +176,10 @@ async function refresh() {
     const out = await call('syncProfile', {});
     if (state.uid === uid) applyServer(out.profile);
   } catch {}
+}
+
+function announceUnlocks(ids) {
+  unlockListeners.forEach(fn => fn(ids));
 }
 
 const accountOf = data => (data.uid && !data.anon ? data.uid : null);
@@ -292,6 +308,11 @@ export const profile = {
   subscribe(fn) {
     listeners.add(fn);
     return () => listeners.delete(fn);
+  },
+
+  onUnlock(fn) {
+    unlockListeners.add(fn);
+    return () => unlockListeners.delete(fn);
   },
 
   owns(id) {
@@ -444,6 +465,15 @@ export const profile = {
       doubles: run.doubles,
       slides: run.slides,
       dodged: run.dodged,
+      picked: run.picked,
+      bonus: run.bonus,
+      maxMult: run.maxMult,
+      noJump: run.noJump,
+      noSlide: run.noSlide,
+      droneSlides: run.droneSlides,
+      lanes: run.lanes,
+      airCoins: run.airCoins,
+      shieldSaves: run.shieldSaves,
       mode: third ? 'third' : 'side'
     });
     const submit = tries =>
@@ -469,6 +499,7 @@ export const profile = {
         const rejected = repeat ? null : out.rejected;
         if (rejected) console.warn(`[dash] run not saved: rejected (${rejected})`);
         if (state.uid === uid) applyServer(out.profile);
+        if (Array.isArray(out.unlocked) && out.unlocked.length) announceUnlocks(out.unlocked);
         finish(rejected ? { status: 'rejected', reason: rejected } : { status: anon ? 'guest' : 'saved' });
         return rejected ? null : runId;
       })
@@ -522,6 +553,37 @@ export const profile = {
       const out = await call('claimQuest', { id });
       applyServer(out.profile);
       return { ok: true, reward: out.reward };
+    } catch {
+      await refresh();
+      return { ok: false, reason: 'offline' };
+    }
+  },
+
+  async upgradePowerup(id) {
+    const level = state.powerups[id];
+    if (!cloudReady || !state.uid) return { ok: false, reason: 'offline' };
+    try {
+      const out = await call('upgradePowerup', { id, to: level + 1 });
+      applyServer(out.profile);
+      return { ok: true };
+    } catch (e) {
+      const code = e && e.code;
+      if (code === 'coins' || code === 'max') await refresh();
+      return { ok: false, reason: code === 'coins' || code === 'max' ? code : 'offline' };
+    }
+  },
+
+  loginStatus() {
+    return streakStatus(state.streak);
+  },
+
+  async claimLogin() {
+    if (!cloudReady || !state.uid) return { ok: false, reason: 'offline' };
+    try {
+      const out = await call('claimLogin');
+      applyServer(out.profile);
+      if (out.unlocked && out.unlocked.length) announceUnlocks(out.unlocked);
+      return { ok: true, reward: out.reward, day: out.day };
     } catch {
       await refresh();
       return { ok: false, reason: 'offline' };

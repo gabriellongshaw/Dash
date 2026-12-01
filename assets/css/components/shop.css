@@ -378,3 +378,105 @@
   pointer-events: auto;
   animation: fadeInUp 0.5s cubic-bezier(0.33, 1, 0.68, 1) 0.35s backwards;
 }
+.tabs-5 {
+  grid-template-columns: repeat(5, 1fr);
+  max-width: 520px;
+}
+
+.tabs-5 .tab-pill {
+  width: calc((100% - 8px) / 5);
+}
+
+.tabs-5 .tab {
+  font-size: 0.78rem;
+}
+
+.power-pane {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.power-pane[hidden] {
+  display: none;
+}
+
+.power-card {
+  --tint: var(--accent-fill);
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 14px 16px;
+  border: 2px solid var(--border);
+  border-radius: 18px;
+  background: var(--card-bg);
+}
+
+.power-icon {
+  grid-row: span 3;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--tint);
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 0.95rem;
+}
+
+.power-name {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.power-blurb,
+.power-detail {
+  grid-column: 2;
+  font-size: 0.82rem;
+  color: var(--meta-text);
+}
+
+.power-detail {
+  font-variant-numeric: tabular-nums;
+}
+
+.power-levels {
+  display: flex;
+  gap: 4px;
+  grid-column: 2;
+}
+
+.power-levels i {
+  width: 22px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--secondary-bg);
+}
+
+.power-levels i.on {
+  background: var(--tint);
+}
+
+.power-buy {
+  grid-column: 3;
+  grid-row: 1 / span 3;
+  min-width: 112px;
+  padding: 0.6rem 1rem;
+  font-size: 0.9rem;
+}
+
+.power-buy[disabled] {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.shop-action[hidden] {
+  display: none;
+}
+
+.power-buy[aria-disabled="true"] {
+  opacity: 0.6;
+}

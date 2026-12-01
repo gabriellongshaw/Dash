@@ -231,6 +231,12 @@ const EFFECTS = {
     swoosh(sfxBus, { from: 1800, to: 120, dur: 0.45, vol: 0.5, q: 0.7 });
     blip(sfxBus, { type: 'sawtooth', from: 260, to: 45, dur: 0.45, vol: 0.28 });
   },
+  power: () => run(['G5', 'C6', 'E6', 'G6'], { type: 'triangle', gap: 0.05, dur: 0.14, vol: 0.14 }),
+  shield: () => {
+    swoosh(sfxBus, { from: 900, to: 2400, dur: 0.16, vol: 0.3 });
+    blip(sfxBus, { type: 'triangle', from: 1568, to: 784, dur: 0.3, vol: 0.2, t: ctx.currentTime + 0.05 });
+  },
+  expire: () => blip(sfxBus, { type: 'triangle', from: 880, to: 520, dur: 0.18, vol: 0.12 }),
   best: () => run(['C5', 'E5', 'G5', 'C6', 'E6'], { gap: 0.085, dur: 0.18, vol: 0.14 }),
   click: () => blip(sfxBus, { type: 'triangle', from: 700, to: 520, dur: 0.05, vol: 0.18 }),
   toggle: () => blip(sfxBus, { type: 'triangle', from: 520, to: 780, dur: 0.08, vol: 0.18 }),
@@ -242,7 +248,7 @@ const EFFECTS = {
   error: () => blip(sfxBus, { type: 'sawtooth', from: 180, to: 110, dur: 0.22, vol: 0.16 })
 };
 
-const MIN_GAP = { coin: 0.04, click: 0.03, jump: 0.05, double: 0.05 };
+const MIN_GAP = { coin: 0.04, click: 0.03, jump: 0.05, double: 0.05, expire: 0.2 };
 
 const local = {
   get settings() {

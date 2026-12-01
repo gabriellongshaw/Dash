@@ -8,6 +8,9 @@ import { cleanPrivacy, defaultPrivacy } from '../assets/js/core/privacy.js';
 import { createSocial, pickPhoto, profileFixups } from '../server/social.js';
 import { createAnnouncements } from '../server/announcements.js';
 import { createPolls, isAdmin } from '../server/polls.js';
+import { MAX_MULT, POWERUP_IDS, cleanLevels, durationOf, emptyLevels, pickupCap, upgradeCost } from '../assets/js/core/powerups.js';
+import { applyLife, cleanLife, cleanUnlocked, emptyLife, findAchievement, newlyUnlocked } from '../assets/js/core/achievements.js';
+import { claimStreak, cleanStreak, emptyStreak } from '../assets/js/core/streak.js';
 import { allQuests, applyRun, cleanQuests, freshQuests, isClaimed, markClaimed, progressOf, rollQuests, weekBoardScore } from '../assets/js/core/quests.js';
 
 const ORIGINS = ['https://gabriellongshaw.co.uk', 'https://www.gabriellongshaw.co.uk'];
@@ -26,10 +29,11 @@ const DODGED_BASE = 5;
 const DODGED_PER_METER = 0.2;
 const ACTIONS_BASE = 6;
 const ACTIONS_PER_SECOND = 6;
+const MAGNET_COIN_SLACK = 1.35;
 
 const PHOTO_MODES = ['google', 'custom', 'none'];
 
-const ANON_ACTIONS = new Set(['syncProfile', 'startRun', 'submitRun', 'doubleCoins', 'claimQuest', 'buyItem', 'viewProfile', 'listPosts', 'listReplies', 'listAnnouncements']);
+const ANON_ACTIONS = new Set(['syncProfile', 'startRun', 'submitRun', 'doubleCoins', 'claimQuest', 'buyItem', 'upgradePowerup', 'claimLogin', 'viewProfile', 'listPosts', 'listReplies', 'listAnnouncements']);
 
 const DEFAULT_OWNED = ['skin:emerald', 'hat:none', 'char:bot', 'world:skyline'];
 
@@ -60,6 +64,10 @@ const defaults = () => ({
   owned: [...DEFAULT_OWNED],
   equipped: { skin: 'skin:emerald', hat: 'hat:none', char: 'char:bot', world: 'world:skyline' },
   quests: freshQuests(),
+  powerups: emptyLevels(),
+  life: emptyLife(),
+  achievements: [],
+  streak: emptyStreak(),
   publicBoard: true,
   lastRun: 0,
   username: null,
@@ -92,6 +100,10 @@ function sanitize(raw) {
     owned: [...owned],
     equipped,
     quests: cleanQuests(data.quests),
+    powerups: cleanLevels(data.powerups),
+    life: cleanLife(data.life),
+    achievements: cleanUnlocked(data.achievements),
+    streak: cleanStreak(data.streak),
     publicBoard: data.publicBoard !== false,
     lastRun: whole(data.lastRun),
     lastCoins: whole(data.lastCoins),
@@ -115,6 +127,10 @@ const view = p => ({
   owned: p.owned,
   equipped: p.equipped,
   quests: p.quests,
+  powerups: p.powerups,
+  life: p.life,
+  achievements: p.achievements,
+  streak: p.streak,
   publicBoard: p.publicBoard,
   username: p.username,
   displayName: p.displayName,
@@ -136,6 +152,8 @@ export function maxMeters(seconds) {
   return Math.floor(distanceAt(seconds) / PX_PER_METER);
 }
 
+const EXTRA_FIELDS = ['bonus', 'noJump', 'noSlide', 'droneSlides', 'lanes', 'airCoins', 'shieldSaves'];
+
 export function cleanRun(data) {
   const src = data && typeof data === 'object' ? data : {};
   const read = v => (Number.isFinite(v) && v >= 0 ? Math.floor(v) : null);
@@ -148,20 +166,58 @@ export function cleanRun(data) {
     dodged: read(src.dodged)
   };
   if (Object.values(run).some(v => v === null)) return null;
+  for (const key of EXTRA_FIELDS) {
+    const value = src[key] === undefined ? 0 : read(src[key]);
+    if (value === null) return null;
+    run[key] = value;
+  }
+  const picked = src.picked && typeof src.picked === 'object' ? src.picked : {};
+  run.picked = {};
+  for (const id of POWERUP_IDS) {
+    const value = picked[id] === undefined ? 0 : read(picked[id]);
+    if (value === null) return null;
+    run.picked[id] = value;
+  }
+  run.pickups = POWERUP_IDS.reduce((sum, id) => sum + run.picked[id], 0);
+  const mult = src.maxMult === undefined ? 1 : read(src.maxMult);
+  if (mult === null) return null;
+  run.maxMult = Math.max(1, mult);
   run.mode = MODES.includes(src.mode) ? src.mode : 'side';
   return run;
 }
 
-export function checkRun(run, elapsed) {
+export const runScore = run => run.meters + run.coins * 5 + run.bonus;
+
+export function checkRun(run, elapsed, levels = emptyLevels()) {
   if (elapsed < MIN_RUN_SECONDS) return 'too-short';
   if (elapsed > MAX_RUN_SECONDS) return 'too-long';
   const seconds = elapsed + LEAD_SECONDS;
   if (run.meters > Math.floor(maxMeters(seconds) * SPEED_SLACK) + 1) return 'distance';
-  if (run.coins > COINS_BASE + run.meters * COINS_PER_METER) return 'coins';
+  const coinCap = (COINS_BASE + run.meters * COINS_PER_METER) * (run.picked.magnet > 0 ? MAGNET_COIN_SLACK : 1);
+  if (run.coins > coinCap) return 'coins';
   if (run.dodged > DODGED_BASE + run.meters * DODGED_PER_METER) return 'dodged';
   const actions = ACTIONS_BASE + seconds * ACTIONS_PER_SECOND;
   if (run.jumps > actions || run.slides > actions) return 'actions';
   if (run.doubles > run.jumps) return 'doubles';
+  const powerups = checkPowerups(run, seconds, levels);
+  if (powerups) return powerups;
+  if (run.noJump > run.meters || run.noSlide > run.meters) return 'streaks';
+  if (run.droneSlides > run.dodged || run.airCoins > run.coins) return 'counts';
+  if (run.lanes > actions || (run.mode !== 'third' && run.lanes > 0)) return 'lanes';
+  return null;
+}
+
+function checkPowerups(run, seconds, levels) {
+  if (run.pickups > pickupCap(run.meters)) return 'pickups';
+  if (run.shieldSaves > run.picked.shield) return 'shield';
+  const boosts = run.picked.multiplier;
+  if (run.maxMult > 1 && (!boosts || run.maxMult > Math.min(MAX_MULT, 1 + boosts))) return 'multiplier';
+  if (run.bonus > 0) {
+    if (!boosts) return 'bonus';
+    const live = Math.min(1, (boosts * durationOf('multiplier', levels.multiplier)) / seconds);
+    const allowed = Math.floor((run.meters + run.coins * 5) * (Math.max(2, run.maxMult) - 1) * live * 1.05) + 1;
+    if (run.bonus > allowed) return 'bonus';
+  }
   return null;
 }
 
@@ -215,6 +271,16 @@ export function createApi({ db, verify, secret, now = () => Date.now(), adminEma
     const results = await Promise.allSettled(writes);
     results.forEach(result => result.status === 'rejected' && console.error('board write failed', result.reason));
     return results.every(result => result.status === 'fulfilled');
+  }
+
+  function award(profile) {
+    const fresh = newlyUnlocked(profile.life, profile.achievements);
+    if (!fresh.length) return { profile, unlocked: [] };
+    const coins = fresh.reduce((sum, a) => sum + a.reward, 0);
+    return {
+      profile: { ...profile, coins: profile.coins + coins, achievements: [...profile.achievements, ...fresh.map(a => a.id)] },
+      unlocked: fresh.map(a => a.id)
+    };
   }
 
   const social = createSocial({ db, profileRef, load, sanitize, view, Fail, publish, now });
@@ -272,26 +338,29 @@ export function createApi({ db, verify, secret, now = () => Date.now(), adminEma
       const run = cleanRun(body);
       const started = readToken(user.uid, body.runId);
       if (!run || !started) throw new Fail(400, 'run');
+      let unlocked = [];
       const out = await db.runTransaction(async tx => {
+        unlocked = [];
         const profile = await load(tx, user.uid);
         if (started <= profile.lastRun) {
           console.warn('run rejected replay', user.uid);
           return { profile, rejected: 'replay', again: started === profile.lastRun };
         }
-        const problem = checkRun(run, (now() - started) / 1000);
+        const problem = checkRun(run, (now() - started) / 1000, profile.powerups);
         const base = { lastRun: started, lastCoins: 0, updatedAt: FieldValue.serverTimestamp() };
         if (problem) {
           console.warn('run rejected', problem, JSON.stringify({ ...run, seconds: (now() - started) / 1000 }));
           tx.update(profileRef(user.uid), base);
           return { profile, rejected: problem };
         }
-        const score = run.meters + run.coins * 5;
+        const score = runScore(run);
         const third = run.mode === 'third';
         const quests = applyRun(profile.quests, { ...run, score: third ? 0 : score });
         const weekNow = quests.week;
+        const earned = award({ ...profile, life: applyLife(profile.life, run, run.mode) });
         const next = {
-          ...profile,
-          coins: profile.coins + run.coins,
+          ...earned.profile,
+          coins: earned.profile.coins + run.coins,
           runs: profile.runs + 1,
           best: third ? profile.best : Math.max(profile.best, score),
           vBest: third ? profile.vBest : Math.max(profile.vBest, score),
@@ -301,8 +370,11 @@ export function createApi({ db, verify, secret, now = () => Date.now(), adminEma
             : profile.weekThird,
           quests
         };
+        unlocked = earned.unlocked;
         tx.update(profileRef(user.uid), {
           coins: next.coins,
+          life: next.life,
+          achievements: next.achievements,
           runs: next.runs,
           best: next.best,
           vBest: next.vBest,
@@ -315,7 +387,7 @@ export function createApi({ db, verify, secret, now = () => Date.now(), adminEma
         return { profile: next, rejected: null };
       });
       if ((!out.rejected || out.again) && !(await publish(user, out.profile))) throw new Fail(503, 'board');
-      return { rejected: out.rejected, profile: view(out.profile) };
+      return { rejected: out.rejected, unlocked, profile: view(out.profile) };
     },
 
     async doubleCoins(user, body) {
@@ -354,6 +426,41 @@ export function createApi({ db, verify, secret, now = () => Date.now(), adminEma
         const next = { ...profile, coins: profile.coins - item.price, owned: [...profile.owned, item.id] };
         tx.update(profileRef(user.uid), { coins: next.coins, owned: next.owned, updatedAt: FieldValue.serverTimestamp() });
         return { profile: view(next) };
+      });
+    },
+
+    async upgradePowerup(user, body) {
+      const id = typeof body.id === 'string' ? body.id : '';
+      if (!POWERUP_IDS.includes(id)) throw new Fail(404, 'unknown');
+      return db.runTransaction(async tx => {
+        const profile = await load(tx, user.uid);
+        const level = profile.powerups[id];
+        const cost = upgradeCost(level);
+        if (cost === null) throw new Fail(409, 'max');
+        if (Number.isInteger(body.to) && body.to !== level + 1) return { profile: view(profile) };
+        if (profile.coins < cost) throw new Fail(409, 'coins');
+        const next = { ...profile, coins: profile.coins - cost, powerups: { ...profile.powerups, [id]: level + 1 } };
+        tx.update(profileRef(user.uid), { coins: next.coins, powerups: next.powerups, updatedAt: FieldValue.serverTimestamp() });
+        return { cost, profile: view(next) };
+      });
+    },
+
+    async claimLogin(user) {
+      return db.runTransaction(async tx => {
+        const profile = await load(tx, user.uid);
+        const result = claimStreak(profile.streak, new Date(now()));
+        if (!result.claimed) return { reward: 0, unlocked: [], profile: view(profile) };
+        const life = { ...profile.life, bestStreak: Math.max(profile.life.bestStreak, result.streak.best) };
+        const earned = award({ ...profile, life, streak: result.streak });
+        const next = { ...earned.profile, coins: earned.profile.coins + result.reward };
+        tx.update(profileRef(user.uid), {
+          coins: next.coins,
+          streak: next.streak,
+          life: next.life,
+          achievements: next.achievements,
+          updatedAt: FieldValue.serverTimestamp()
+        });
+        return { reward: result.reward, day: next.streak.count, unlocked: earned.unlocked, profile: view(next) };
       });
     },
 

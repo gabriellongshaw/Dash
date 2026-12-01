@@ -15,6 +15,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="icon" type="image/svg+xml" href="../assets/images/icon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="../assets/images/icon-192.png">
+  <link rel="apple-touch-icon" href="../assets/images/apple-touch-icon.png">
+  <link rel="manifest" href="../manifest.json">
   <link rel="stylesheet" href="../assets/css/variables.css">
   <link rel="stylesheet" href="../assets/css/fonts.css">
   <link rel="stylesheet" href="../assets/css/main.css">
@@ -45,6 +48,8 @@
         </button>
       </div>
     </div>
+    <div class="power-hud" id="power-hud" aria-hidden="true"></div>
+    <p class="sr-only" id="power-live" role="status" aria-live="polite"></p>
     <div class="start-hint" id="start-hint">
       <p class="hint-title"><span class="desktop-only">Press Space to start</span><span class="touch-only">Tap to start</span></p>
       <p class="hint-sub"><span class="desktop-only">Space / &uarr; jump &middot; &darr; slide &middot; double jump in the air</span><span class="touch-only">Tap to jump &middot; hold to slide</span></p>

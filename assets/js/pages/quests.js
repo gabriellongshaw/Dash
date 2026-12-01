@@ -8,6 +8,10 @@ import { initGraphics } from '../core/graphics.js';
 import { initAudio, audio } from '../core/audio.js';
 import { mountSound } from '../components/sound.js';
 import { mountVersion } from '../components/version.js';
+import { setIconText } from '../core/dom.js';
+import { ACHIEVEMENTS, cleanUnlocked, findAchievement, progressFor } from '../core/achievements.js';
+import { rewardFor } from '../core/streak.js';
+import { initGamepadNav } from '../core/controls.js';
 
 const $ = id => document.getElementById(id);
 
@@ -28,6 +32,7 @@ document.addEventListener('DOMContentLoaded', () => {
   detectTouch();
   initGraphics();
   initPageFadeIn();
+  initGamepadNav();
   profile.init();
   initAudio(1);
   mountSound(document.querySelector('.shop-bar-right'), { first: true });
@@ -42,11 +47,135 @@ document.addEventListener('DOMContentLoaded', () => {
   let animate = true;
   let busy = false;
 
+  const SCOPES = ['d', 'w', 'a'];
+
   function questsForScope(q) {
     return scope === 'd' ? dailyQuests(q.day) : weeklyQuests(q.week);
   }
 
+  function renderStreak() {
+    const box = $('streak');
+    const signedIn = profile.canView;
+    box.hidden = !signedIn;
+    if (!signedIn) return;
+    const status = profile.loginStatus();
+    const count = profile.state.streak.count;
+    const day = status.canClaim ? status.day : count;
+    const cycle = Math.max(0, (day - 1) % 7);
+    const week = Math.floor(Math.max(0, day - 1) / 7);
+    const head = document.createElement('div');
+    head.className = 'streak-head';
+    const text = document.createElement('div');
+    const title = document.createElement('span');
+    title.className = 'streak-title';
+    title.textContent = status.canClaim ? 'Daily reward ready' : 'Daily login streak';
+    const sub = document.createElement('span');
+    sub.className = 'streak-sub';
+    sub.textContent = status.canClaim
+      ? status.broken
+        ? `Streak reset. Day 1 gives ${status.reward} coins.`
+        : `Day ${status.day} gives ${status.reward} coins.`
+      : `${count} day${count === 1 ? '' : 's'} in a row. Come back tomorrow.`;
+    text.append(title, sub);
+    head.appendChild(text);
+    if (status.canClaim) {
+      const btn = document.createElement('button');
+      btn.className = 'button small';
+      btn.textContent = `Claim +${status.reward}`;
+      btn.addEventListener('click', () => claimLogin(btn));
+      head.appendChild(btn);
+    }
+    const days = document.createElement('ol');
+    days.className = 'streak-days';
+    for (let i = 0; i < 7; i++) {
+      const item = document.createElement('li');
+      const done = status.canClaim ? i < cycle : i <= cycle && count > 0;
+      item.className = 'streak-day' + (done ? ' done' : '') + (status.canClaim && i === cycle ? ' today' : '');
+      const label = document.createElement('span');
+      label.textContent = `Day ${week * 7 + i + 1}`;
+      const amount = document.createElement('b');
+      amount.textContent = `+${rewardFor(week * 7 + i + 1)}`;
+      item.append(label, amount);
+      if (done) item.setAttribute('aria-label', `Day ${week * 7 + i + 1}, claimed`);
+      days.appendChild(item);
+    }
+    box.replaceChildren(head, days);
+  }
+
+  async function claimLogin(btn) {
+    btn.blur();
+    if (busy) return;
+    busy = true;
+    btn.disabled = true;
+    const result = await profile.claimLogin();
+    busy = false;
+    if (result.ok) {
+      if (result.reward > 0) {
+        audio.sfx('claim');
+        showToast(`Day ${result.day}: +${result.reward} coins`);
+      }
+    } else {
+      audio.sfx('error');
+      showToast('Could not reach cloud saves. Try again.');
+      renderStreak();
+    }
+  }
+
+  function renderAchievements() {
+    const { life, achievements } = profile.state;
+    const have = new Set(cleanUnlocked(achievements));
+    list.replaceChildren();
+    ACHIEVEMENTS.forEach((a, index) => {
+      const done = have.has(a.id);
+      const progress = Math.min(progressFor(life, a), a.target);
+      const card = document.createElement('div');
+      card.className = 'quest-card' + (done ? ' claimed' : '');
+      if (animate) card.style.setProperty('--n', Math.min(index, 12));
+      else card.style.animation = 'none';
+      const main = document.createElement('div');
+      main.className = 'quest-main';
+      const title = document.createElement('span');
+      title.className = 'quest-title';
+      title.textContent = a.name;
+      const tier = document.createElement('span');
+      tier.className = 'ach-tier';
+      tier.textContent = a.text;
+      const bar = document.createElement('div');
+      bar.className = 'quest-bar';
+      const fill = document.createElement('span');
+      fill.style.width = `${(progress / a.target) * 100}%`;
+      bar.appendChild(fill);
+      const count = document.createElement('span');
+      count.className = 'quest-count';
+      count.textContent = `${progress.toLocaleString('en-GB')} / ${a.target.toLocaleString('en-GB')}`;
+      main.append(title, tier, bar, count);
+      const side = document.createElement('div');
+      side.className = 'quest-side';
+      const reward = document.createElement('span');
+      reward.className = 'quest-reward';
+      const dot = document.createElement('span');
+      dot.className = 'coin-dot';
+      reward.append(dot, String(a.reward));
+      side.appendChild(reward);
+      if (done) {
+        const mark = document.createElement('span');
+        mark.className = 'quest-done';
+        setIconText(mark, CHECK, 'Unlocked');
+        side.appendChild(mark);
+      }
+      card.append(main, side);
+      list.appendChild(card);
+    });
+    animate = false;
+  }
+
   function renderMeta() {
+    if (scope === 'a') {
+      const have = cleanUnlocked(profile.state.achievements).length;
+      $('meta-left').textContent = `${have} of ${ACHIEVEMENTS.length} unlocked`;
+      $('meta-right').textContent = 'Rewards are paid when you unlock them';
+      return;
+    }
     const q = profile.state.quests;
     const quests = questsForScope(q);
     const claimed = quests.filter(item => isClaimed(q, item)).length;
@@ -59,7 +188,12 @@ document.addEventListener('DOMContentLoaded', () => {
     setCoins(wallet, profile.state.coins);
     setShown(note, profile.session.status === 'out');
     renderMeta();
-    list.innerHTML = '';
+    renderStreak();
+    if (scope === 'a') {
+      renderAchievements();
+      return;
+    }
+    list.replaceChildren();
     questsForScope(q).forEach((quest, index) => {
       const progress = Math.min(progressOf(q, quest), quest.target);
       const claimed = isClaimed(q, quest);
@@ -97,7 +231,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (claimed) {
         const done = document.createElement('span');
         done.className = 'quest-done';
-        done.innerHTML = CHECK + 'Claimed';
+        setIconText(done, CHECK, 'Claimed');
         side.appendChild(done);
       } else if (ready) {
         const btn = document.createElement('button');
@@ -137,7 +271,7 @@ document.addEventListener('DOMContentLoaded', () => {
     tab.addEventListener('click', () => {
       if (scope === tab.dataset.scope) return;
       scope = tab.dataset.scope;
-      tabs.style.setProperty('--i', scope === 'd' ? 0 : 1);
+      tabs.style.setProperty('--i', SCOPES.indexOf(scope));
       tabButtons.forEach(t => {
         const active = t === tab;
         t.classList.toggle('active', active);
@@ -150,6 +284,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
   $('note-signin').addEventListener('click', () => signInFlow());
   $('back-btn').addEventListener('click', () => navigateTo('../'));
+
+  profile.onUnlock(ids => {
+    ids.forEach((id, i) => {
+      const a = findAchievement(id);
+      if (a) setTimeout(() => showToast(`Achievement: ${a.name} (+${a.reward} coins)`), 1800 + i * 1800);
+    });
+  });
 
   profile.subscribe(render);
 

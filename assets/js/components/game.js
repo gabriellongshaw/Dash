@@ -7,6 +7,13 @@ import { readPalette, isDark } from '../core/theme.js';
 import { clamp, overlaps } from '../core/utils.js';
 import { audio } from '../core/audio.js';
 import { speedAt } from '../core/difficulty.js';
+import { POWERUPS } from '../core/powerups.js';
+import { RunStats } from './runstats.js';
+import { Pickup, drawMagnetAura, drawShieldAura } from './pickups.js';
+
+const MAGNET_RANGE = 320;
+const MAGNET_PULL = 9;
+const PICKUP_CLEAR = 90;
 
 const STEP = 1 / 90;
 
@@ -27,6 +34,8 @@ export class Game {
     this.runner.scaleTempo = false;
     this.spawner = new Spawner();
     this.particles = new Particles();
+    this.track = new RunStats();
+    this.powerClock = 0;
     this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.look = hooks.getLook ? hooks.getLook() : {};
     this.time = 0;
@@ -88,6 +97,7 @@ export class Game {
     this.coast = 0;
     this.shake = 0;
     this.particles.clear();
+    this.track.reset(this.hooks.getPowerLevels ? this.hooks.getPowerLevels() : null);
     this.world.restart();
     this.spawner.reset(false);
     this.runner.reset(this.runner.x, this.groundY);
@@ -99,6 +109,7 @@ export class Game {
     this.reset();
     this.spawner.reset(this.hooks.hints ? this.hooks.hints() : false);
     this.state = 'playing';
+    this.emitPower(true);
   }
 
   pause() {
@@ -117,6 +128,7 @@ export class Game {
   jump() {
     if (this.state !== 'playing') return;
     const result = this.runner.jump();
+    if (result) this.track.jumped(this.dist);
     if (result === 'jump') {
       audio.sfx('jump');
       this.emitDust(8, -3, -0.2, 40, 120);
@@ -148,10 +160,46 @@ export class Game {
   }
 
   emitScore() {
-    const score = Math.floor(this.dist / 30) + this.coins * 5;
+    const score = this.track.score(Math.floor(this.dist / 30) + this.coins * 5);
     if (score !== this.score) {
       this.score = score;
       this.hooks.onScore(score, this.coins);
+    }
+  }
+
+  emitPower(force = false) {
+    if (!this.hooks.onPower) return;
+    this.powerClock = force ? 0 : this.powerClock;
+    this.hooks.onPower(this.track.power.active());
+  }
+
+  handlePowerEvents() {
+    for (const e of this.track.power.drain()) {
+      if (e.type === 'collect') audio.sfx('power');
+      else if (e.type === 'absorb') audio.sfx('shield');
+      else if (e.type === 'expire') audio.sfx('expire');
+    }
+  }
+
+  spawnPickup() {
+    const track = this.track;
+    if (!track.waiting) track.waiting = track.clock.due(this.dist / 30);
+    if (!track.waiting) return;
+    const x = this.viewW + 40;
+    for (const o of this.spawner.obstacles) if (o.x < x + PICKUP_CLEAR && o.x + o.w > x - PICKUP_CLEAR) return;
+    this.spawner.coins.push(new Pickup(track.waiting, x));
+    track.waiting = null;
+  }
+
+  pullCoins(h) {
+    const rb = this.runner.box();
+    const cx = rb.x + rb.w / 2;
+    const cy = rb.y + rb.h / 2;
+    const k = Math.min(1, MAGNET_PULL * h);
+    for (const c of this.spawner.coins) {
+      if (c.taken || c.pk || c.x - cx > MAGNET_RANGE || c.x < cx - 40) continue;
+      c.x += (cx - c.x) * k;
+      c.up += (this.groundY - cy - c.up) * k;
     }
   }
 
@@ -199,6 +247,7 @@ export class Game {
     try {
       navigator.vibrate?.(40);
     } catch {}
+    const extra = this.track.summary(this.dist);
     const score = this.score;
     const isBest = score > this.best;
     if (isBest) this.best = score;
@@ -211,7 +260,8 @@ export class Game {
       jumps: this.runner.jumpCount,
       doubles: this.runner.doubleCount,
       slides: this.slides,
-      dodged: this.dodged
+      dodged: this.dodged,
+      ...extra
     });
   }
 
@@ -242,10 +292,14 @@ export class Game {
     }
     runner.update(h, this.speed, low);
     this.spawner.update(h, this.speed, this.dist, this.viewW);
+    this.track.power.update(h);
+    this.spawnPickup();
+    if (this.track.power.has('magnet')) this.pullCoins(h);
 
     if (runner.slid) {
       audio.sfx('slide');
       this.slides++;
+      this.track.slid(this.dist);
       this.emitDust(6, -3, -1.8, 40, 110, 8);
     }
     if (runner.landed) this.emitDust(8, -3, -0.15, 60, 160);
@@ -263,7 +317,14 @@ export class Game {
 
     const rb = runner.box();
     for (const o of this.spawner.obstacles) {
+      if (o.neutral) continue;
+      if (o.kind === 'drone' && runner.sliding && o.x < rb.x + rb.w && o.x + o.w > rb.x) o.slidUnder = true;
       if (overlaps(rb, o.box(this.groundY))) {
+        if (this.track.power.absorb()) {
+          o.neutral = true;
+          this.shieldBurst();
+          continue;
+        }
         this.die();
         return;
       }
@@ -272,6 +333,7 @@ export class Game {
       if (!o.passed && o.x + o.w < runner.x) {
         o.passed = true;
         this.dodged++;
+        if (o.slidUnder) this.track.droneSlides++;
       }
     }
     for (const c of this.spawner.coins) {
@@ -279,7 +341,13 @@ export class Game {
       const cb = { x: c.x - c.r, y: this.groundY - c.up - c.r, w: c.r * 2, h: c.r * 2 };
       if (overlaps({ x: rb.x - 6, y: rb.y - 6, w: rb.w + 12, h: rb.h + 12 }, cb)) {
         c.taken = true;
+        if (c.pk) {
+          this.track.power.collect(c.pk);
+          this.particles.emit(c.x, this.groundY - c.up, 14, { s0: 60, s1: 220, l0: 0.3, l1: 0.6, z0: 2, z1: 5, color: POWERUPS[c.pk].colour });
+          continue;
+        }
         this.coins++;
+        if (!runner.grounded) this.track.airCoins++;
         audio.sfx('coin');
         this.particles.emit(c.x, this.groundY - c.up, 8, {
           s0: 40,
@@ -292,7 +360,15 @@ export class Game {
         });
       }
     }
+    this.handlePowerEvents();
     this.emitScore();
+  }
+
+  shieldBurst() {
+    const cx = this.runner.x + 17;
+    const cy = this.runner.y - 22;
+    this.particles.emit(cx, cy, 18, { s0: 120, s1: 320, l0: 0.3, l1: 0.6, z0: 2, z1: 5, color: POWERUPS.shield.colour });
+    this.shake = this.reducedMotion ? 0 : 0.35;
   }
 
   frame(now) {
@@ -305,9 +381,24 @@ export class Game {
       for (let i = 0; i < steps; i++) this.tick(h);
       this.particles.update(dt);
       this.shake = Math.max(0, this.shake - dt * 2.5);
+      this.powerClock += dt;
+      if (this.state === 'playing' && this.powerClock > 0.1) {
+        this.powerClock = 0;
+        this.emitPower();
+      }
     }
     this.draw();
     requestAnimationFrame(this.frame);
+  }
+
+  drawAuras(ctx) {
+    const power = this.track.power;
+    const cx = this.runner.x + 17;
+    const cy = this.runner.y - 24;
+    if (power.has('magnet')) drawMagnetAura(ctx, cx, cy, 52, this.time);
+    if (power.has('shield') || power.grace > 0) {
+      drawShieldAura(ctx, cx, cy, 36, this.time, power.grace > 0 ? 1 : power.left.shield / power.span.shield);
+    }
   }
 
   draw() {
@@ -319,7 +410,10 @@ export class Game {
     const speed = this.state === 'over' ? this.coast : this.state === 'ready' ? 150 : this.speed;
     this.world.draw(ctx, speed);
     this.spawner.draw(ctx, this.palette, this.groundY, this.time, this.viewW);
-    if (this.runner.alive) this.runner.draw(ctx, this.palette, speed, this.time, this.look);
+    if (this.runner.alive) {
+      this.runner.draw(ctx, this.palette, speed, this.time, this.look);
+      this.drawAuras(ctx);
+    }
     this.particles.draw(ctx);
   }
 }

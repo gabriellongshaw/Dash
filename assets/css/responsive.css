@@ -28,7 +28,6 @@
   }
 }
 
-/* Only show nav labels once the nav itself has room for them */
 @container homenav (min-width: 580px) {
   .nav-button {
     padding: 0 16px 0 12px;
@@ -216,5 +215,28 @@
   .sound-switch::after,
   .sound-segment-btn {
     transition: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .controls-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .controls-slots {
+    justify-content: space-between;
+  }
+  .controls-slot {
+    flex: 1;
+  }
+}
+
+@media (max-width: 420px) {
+  .power-card {
+    grid-template-columns: auto 1fr;
+  }
+  .power-buy {
+    grid-column: 1 / -1;
+    grid-row: auto;
   }
 }
