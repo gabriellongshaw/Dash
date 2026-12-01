@@ -1,5 +1,5 @@
-const SUM_STATS = ['coins', 'runs', 'dodged', 'jumps', 'doubles', 'slides', 'distance'];
-const MAX_STATS = ['meters', 'score', 'runCoins'];
+const SUM_STATS = ['coins', 'runs', 'dodged', 'jumps', 'doubles', 'slides', 'distance', 'droneSlides', 'thirdCoins', 'lanes', 'pickups', 'airCoins', 'shieldSaves'];
+const MAX_STATS = ['meters', 'score', 'runCoins', 'noJump', 'noSlide'];
 const CAP = 10000000;
 
 const DAILY_COUNT = 4;
@@ -15,7 +15,15 @@ const DAILY_POOL = [
   { key: 'jumps', stat: 'jumps', text: n => `Jump ${n} times`, tiers: [40, 80, 140, 210] },
   { key: 'doubles', stat: 'doubles', text: n => `Double jump ${n} times`, tiers: [10, 20, 35, 55] },
   { key: 'slides', stat: 'slides', text: n => `Slide ${n} times`, tiers: [10, 20, 35, 55] },
-  { key: 'runCoins', stat: 'runCoins', text: n => `Collect ${n} coins in one run`, tiers: [8, 15, 25, 35] }
+  { key: 'runCoins', stat: 'runCoins', text: n => `Collect ${n} coins in one run`, tiers: [8, 15, 25, 35] },
+  { key: 'noJump', stat: 'noJump', text: n => `Run ${n} m without jumping`, tiers: [100, 200, 300, 450] },
+  { key: 'noSlide', stat: 'noSlide', text: n => `Run ${n} m without sliding`, tiers: [150, 300, 500, 750] },
+  { key: 'droneSlides', stat: 'droneSlides', text: n => `Slide under ${n} drones`, tiers: [3, 5, 8, 12] },
+  { key: 'thirdCoins', stat: 'thirdCoins', text: n => `Collect ${n} coins in third-person view`, tiers: [10, 20, 35, 50] },
+  { key: 'lanes', stat: 'lanes', text: n => `Change lanes ${n} times in third person`, tiers: [15, 30, 50, 80] },
+  { key: 'pickups', stat: 'pickups', text: n => `Collect ${n} power-up${n === 1 ? '' : 's'}`, tiers: [1, 2, 4, 6] },
+  { key: 'airCoins', stat: 'airCoins', text: n => `Collect ${n} coins in mid-air`, tiers: [5, 10, 18, 28] },
+  { key: 'shieldSaves', stat: 'shieldSaves', text: n => `Survive ${n} hit${n === 1 ? '' : 's'} with a Shield`, tiers: [1, 2, 3, 5] }
 ];
 
 const WEEKLY_POOL = [
@@ -24,7 +32,11 @@ const WEEKLY_POOL = [
   { key: 'runs', stat: 'runs', text: n => `Play ${n} runs`, target: 25, reward: 125 },
   { key: 'dodged', stat: 'dodged', text: n => `Dodge ${n} obstacles`, target: 400, reward: 175 },
   { key: 'doubles', stat: 'doubles', text: n => `Double jump ${n} times`, target: 120, reward: 150 },
-  { key: 'score', stat: 'score', text: n => `Score ${n} in one run`, target: 1000, reward: 250 }
+  { key: 'score', stat: 'score', text: n => `Score ${n} in one run`, target: 1000, reward: 250 },
+  { key: 'droneSlides', stat: 'droneSlides', text: n => `Slide under ${n} drones`, target: 40, reward: 175 },
+  { key: 'pickups', stat: 'pickups', text: n => `Collect ${n} power-ups`, target: 25, reward: 150 },
+  { key: 'thirdCoins', stat: 'thirdCoins', text: n => `Collect ${n} coins in third-person view`, target: 150, reward: 175 },
+  { key: 'noJump', stat: 'noJump', text: n => `Run ${n} m in one run without jumping`, target: 600, reward: 225 }
 ];
 
 const pad = n => String(n).padStart(2, '0');
@@ -168,11 +180,19 @@ export function applyRun(quests, run, now = new Date()) {
     s = add(s, 'doubles', run.doubles);
     s = add(s, 'slides', run.slides);
     s = add(s, 'distance', run.meters);
+    s = add(s, 'droneSlides', run.droneSlides);
+    s = add(s, 'thirdCoins', run.mode === 'third' ? run.coins : 0);
+    s = add(s, 'lanes', run.mode === 'third' ? run.lanes : 0);
+    s = add(s, 'pickups', run.pickups);
+    s = add(s, 'airCoins', run.airCoins);
+    s = add(s, 'shieldSaves', run.shieldSaves);
     return {
       ...s,
       meters: Math.max(s.meters, whole(run.meters)),
       score: Math.max(s.score, whole(run.score)),
-      runCoins: Math.max(s.runCoins, whole(run.coins))
+      runCoins: Math.max(s.runCoins, whole(run.coins)),
+      noJump: Math.max(s.noJump, whole(run.noJump)),
+      noSlide: Math.max(s.noSlide, whole(run.noSlide))
     };
   };
   return { ...q, d: take(q.d), w: take(q.w) };
