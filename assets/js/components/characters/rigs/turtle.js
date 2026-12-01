@@ -1,0 +1,43 @@
+import { lerp } from '../../../core/utils.js';
+import { eye } from '../helpers.js';
+
+export function drawTurtle(ctx, g) {
+  const { w, h, pose } = g;
+  const top = -h / 2;
+  ctx.fillStyle = g.dark;
+  ctx.beginPath();
+  ctx.roundRect(-w / 2 - 6, top + lerp(13, 9, pose), w * 0.72, g.bodyH - lerp(13, 9, pose) - 1, [lerp(16, 13, pose), lerp(16, 13, pose), 6, 6]);
+  ctx.fill();
+  ctx.strokeStyle = g.body;
+  ctx.globalAlpha = 0.45;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  const sx = -w / 2 - 6;
+  const sy = top + lerp(13, 9, pose);
+  ctx.moveTo(sx + 8, sy + 2);
+  ctx.lineTo(sx + 8, sy + g.bodyH * 0.6);
+  ctx.moveTo(sx + 17, sy + 2);
+  ctx.lineTo(sx + 17, sy + g.bodyH * 0.6);
+  ctx.moveTo(sx + 1, sy + g.bodyH * 0.32);
+  ctx.lineTo(sx + w * 0.72 - 1, sy + g.bodyH * 0.32);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = g.body;
+  ctx.beginPath();
+  ctx.roundRect(-w / 2 + 4, top + lerp(10, 6, pose), w - 4, g.bodyH - lerp(10, 6, pose), lerp(12, 12, pose));
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.globalAlpha = 0.2;
+  ctx.beginPath();
+  ctx.roundRect(w / 2 - 14, top + lerp(10, 6, pose) + 2, 8, 3, 1.5);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  const ey = top + lerp(14, 10, pose);
+  eye(ctx, w / 2 - 8, ey, 3.8, g.visor);
+  ctx.strokeStyle = g.dark;
+  ctx.lineWidth = 1.6;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(w / 2 - 6, ey + 7, 3.2, 0.2, Math.PI - 0.4);
+  ctx.stroke();
+}

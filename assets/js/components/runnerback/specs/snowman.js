@@ -1,0 +1,1 @@
+export const snowmanSpec = { blob: 'snowman' };

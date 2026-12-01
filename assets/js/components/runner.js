@@ -1,7 +1,7 @@
 import { clamp, lerp, parseColor, tintColor, toCss } from '../core/utils.js';
-import { drawHat, hatSpec } from './hats.js';
-import { drawCharacter, hatFit, traitsOf } from './characters.js';
-import { drawRunnerBack } from './runnerback.js';
+import { drawHat, hatSpec } from './hats/index.js';
+import { drawCharacter, hatFit, traitsOf } from './characters/index.js';
+import { drawRunnerBack } from './runnerback/index.js';
 
 export const GRAVITY = 2700;
 export const JUMP_SPEED = 735;
