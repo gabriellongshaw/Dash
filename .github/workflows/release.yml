@@ -19,6 +19,11 @@ on:
           - backfill
           - announce
           - refresh
+          - remove-announcements-dry-run
+          - remove-announcements
+      above:
+        description: For the remove-announcements modes, delete release announcements for versions above this one
+        default: 1.17.0
       count:
         description: How many of the latest releases to announce or refresh (a number, or all)
         default: all
@@ -49,12 +54,15 @@ jobs:
           RELEASE_SECRET: ${{ secrets.RELEASE_SECRET }}
           MODE: ${{ inputs.mode }}
           COUNT: ${{ inputs.count }}
+          ABOVE: ${{ inputs.above }}
         run: |
           case "$MODE" in
             backfill) node scripts/release.mjs --backfill ;;
             refresh) node scripts/release.mjs --backfill --refresh && node scripts/release.mjs --announce --refresh --count="$COUNT" ;;
             announce) node scripts/release.mjs --announce --count="$COUNT" ;;
             dry-run) node scripts/release.mjs --dry ;;
+            remove-announcements-dry-run) node scripts/remove-announcements.mjs --above="$ABOVE" ;;
+            remove-announcements) node scripts/remove-announcements.mjs --above="$ABOVE" --yes ;;
             *) node scripts/release.mjs ;;
           esac
       - name: Publish version
