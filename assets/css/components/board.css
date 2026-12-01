@@ -203,15 +203,15 @@
 }
 
 .rank-row.top-1 .rank-pos {
-  color: #d97706;
+  color: var(--rank-1);
 }
 
 .rank-row.top-2 .rank-pos {
-  color: #8393a7;
+  color: var(--rank-2);
 }
 
 .rank-row.top-3 .rank-pos {
-  color: #b45309;
+  color: var(--rank-3);
 }
 
 .rank-avatar {
@@ -286,7 +286,6 @@
 .rank-row.link:hover,
 .rank-row.link:focus-visible {
   border-color: var(--accent);
-  outline: none;
 }
 
 .board-page .mode-switch {
@@ -299,4 +298,97 @@
 .board-page .mode-pill {
   background: var(--card-bg);
   box-shadow: 0 1px 4px rgba(16, 38, 27, 0.12);
+}
+.tabs-3 {
+  grid-template-columns: repeat(3, 1fr);
+  max-width: 400px;
+}
+
+.tabs-3 .tab-pill {
+  width: calc((100% - 8px) / 3);
+}
+
+.streak-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 440px;
+  padding: 14px 16px;
+  border: 2px solid var(--border);
+  border-radius: 18px;
+  background: var(--card-bg);
+}
+
+.streak-card[hidden] {
+  display: none;
+}
+
+.streak-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.streak-title {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.streak-sub {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--meta-text);
+}
+
+.streak-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.streak-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 0;
+  border-radius: 12px;
+  background: var(--secondary-bg);
+  color: var(--meta-text);
+  font-size: 0.7rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.streak-day b {
+  font-size: 0.82rem;
+  color: var(--text);
+}
+
+.streak-day.done {
+  background: var(--accent-fill);
+  color: var(--on-accent);
+}
+
+.streak-day.done b {
+  color: var(--on-accent);
+}
+
+.streak-day.today {
+  outline: 2px solid var(--accent-fill);
+  outline-offset: 1px;
+}
+
+.ach-tier {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--meta-text);
 }

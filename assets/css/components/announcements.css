@@ -51,15 +51,15 @@
 }
 
 .ann-tag-event {
-  color: #d9822b;
+  color: var(--tag-event);
 }
 
 .ann-tag-fix {
-  color: #3d9a6b;
+  color: var(--tag-fix);
 }
 
 .ann-tag-news {
-  color: #4a7fd1;
+  color: var(--tag-news);
 }
 
 .announcements-page .poll-body {
