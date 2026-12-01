@@ -1,0 +1,247 @@
+import { ACTIONS, KEY_SLOTS, PAD_SLOTS, controls, keyName, padName } from '../core/controls.js';
+import { audio } from '../core/audio.js';
+
+const CSS = new URL('../../css/components/controls.css', import.meta.url).href;
+
+let open = false;
+
+function ensureStyles() {
+  if (document.querySelector('link[data-controls-css]')) return;
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = CSS;
+  link.dataset.controlsCss = '';
+  document.head.insertBefore(link, document.querySelector('link[href$="responsive.css"]'));
+}
+
+const el = (tag, className, text) => {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+};
+
+function connectedPad() {
+  return navigator.getGamepads ? [...navigator.getGamepads()].find(Boolean) || null : null;
+}
+
+function nextPadButton(cancelled) {
+  return new Promise(resolve => {
+    const start = connectedPad();
+    const held = new Set();
+    if (start) start.buttons.forEach((b, i) => b.pressed && held.add(i));
+    const tick = () => {
+      if (cancelled()) return resolve(null);
+      const pad = connectedPad();
+      if (pad) {
+        for (let i = 0; i < pad.buttons.length; i++) {
+          const down = pad.buttons[i].pressed || pad.buttons[i].value > 0.6;
+          if (down && !held.has(i)) return resolve(i);
+          if (!down) held.delete(i);
+        }
+      }
+      requestAnimationFrame(tick);
+    };
+    tick();
+  });
+}
+
+export function openControls() {
+  if (open) return;
+  open = true;
+  ensureStyles();
+  document.dispatchEvent(new CustomEvent('dash:controls-open'));
+  const returnTo = document.activeElement;
+
+  const overlay = el('div', 'controls-overlay');
+  const dialog = el('div', 'controls-dialog');
+  dialog.setAttribute('role', 'dialog');
+  dialog.setAttribute('aria-modal', 'true');
+  dialog.setAttribute('aria-labelledby', 'controls-title');
+  const title = el('h2', 'controls-title', 'Controls');
+  title.id = 'controls-title';
+  const status = el('p', 'controls-status');
+  status.setAttribute('role', 'status');
+
+  const body = el('div', 'controls-body');
+  let capture = null;
+
+  const setStatus = text => {
+    status.textContent = text;
+  };
+
+  function endCapture() {
+    if (!capture) return;
+    capture = null;
+    controls.release();
+  }
+
+  function slotButton(label, text, onActivate) {
+    const b = el('button', 'controls-slot', text || '—');
+    b.type = 'button';
+    b.dataset.silent = '';
+    b.setAttribute('aria-label', label);
+    b.classList.toggle('empty', !text);
+    b.addEventListener('click', () => onActivate(b));
+    return b;
+  }
+
+  function render() {
+    const keep = document.activeElement && dialog.contains(document.activeElement) ? document.activeElement.dataset.id : null;
+    body.replaceChildren();
+    const keyHead = el('h3', 'controls-head', 'Keyboard');
+    const keyList = el('div', 'controls-list');
+    for (const { id, label, hint } of ACTIONS) {
+      const row = el('div', 'controls-row');
+      const name = el('div', 'controls-name');
+      name.append(el('span', '', label), el('small', '', hint));
+      const slots = el('div', 'controls-slots');
+      controls.keys(id).slice(0, KEY_SLOTS).forEach((code, slot) => {
+        const b = slotButton(`${label}, key ${slot + 1}: ${keyName(code) || 'not set'}. Press to change.`, keyName(code), btn => startKey(id, slot, btn));
+        b.dataset.id = `k:${id}:${slot}`;
+        slots.appendChild(b);
+      });
+      row.append(name, slots);
+      keyList.appendChild(row);
+    }
+
+    const padHead = el('h3', 'controls-head', 'Gamepad');
+    const pad = connectedPad();
+    const padNote = el('p', 'controls-note', pad ? `Connected: ${pad.id}` : 'No gamepad found. Connect one and press any button on it.');
+    const padList = el('div', 'controls-list');
+    for (const { id, label } of ACTIONS) {
+      const row = el('div', 'controls-row');
+      const name = el('div', 'controls-name');
+      name.append(el('span', '', label));
+      const slots = el('div', 'controls-slots');
+      controls.pad(id).slice(0, PAD_SLOTS).forEach((n, slot) => {
+        const b = slotButton(`${label}, gamepad button ${slot + 1}: ${padName(n) || 'not set'}. Press to change.`, padName(n), btn => startPad(id, slot, btn));
+        b.dataset.id = `p:${id}:${slot}`;
+        slots.appendChild(b);
+      });
+      row.append(name, slots);
+      padList.appendChild(row);
+    }
+    const fixed = el('p', 'controls-note', 'The left stick and D-pad always steer: left and right change lanes, up jumps, down slides. In menus the D-pad moves, A selects and B goes back.');
+    body.append(keyHead, keyList, padHead, padNote, padList, fixed);
+    if (keep) {
+      const again = body.querySelector(`[data-id="${keep}"]`);
+      if (again) again.focus();
+    }
+  }
+
+  function startKey(action, slot, btn) {
+    endCapture();
+    controls.hold();
+    const token = {};
+    capture = token;
+    btn.textContent = 'Press a key…';
+    setStatus('Press the new key. Escape cancels, Backspace clears.');
+    const onKey = e => {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      window.removeEventListener('keydown', onKey, true);
+      if (capture !== token) return;
+      endCapture();
+      if (e.code === 'Escape') {
+        setStatus('Cancelled.');
+      } else if (e.code === 'Backspace' || e.code === 'Delete') {
+        controls.setKey(action, slot, '');
+        setStatus('Cleared.');
+      } else if (controls.setKey(action, slot, e.code)) {
+        audio.sfx('toggle');
+        setStatus(`${ACTIONS.find(a => a.id === action).label} is now ${keyName(e.code)}.`);
+      } else {
+        setStatus('That key cannot be used. Tab and Enter keep their normal jobs.');
+      }
+      render();
+    };
+    window.addEventListener('keydown', onKey, true);
+  }
+
+  async function startPad(action, slot, btn) {
+    endCapture();
+    if (!connectedPad()) {
+      setStatus('Connect a gamepad and press any button on it first.');
+      return;
+    }
+    controls.hold();
+    const token = {};
+    capture = token;
+    btn.textContent = 'Press a button…';
+    setStatus('Press the new gamepad button. Click anywhere to cancel.');
+    const cancel = () => capture !== token;
+    const stop = () => {
+      if (capture === token) endCapture();
+      render();
+    };
+    dialog.addEventListener('pointerdown', stop, { once: true });
+    const n = await nextPadButton(cancel);
+    dialog.removeEventListener('pointerdown', stop);
+    if (cancel()) return;
+    endCapture();
+    controls.setPad(action, slot, n);
+    audio.sfx('toggle');
+    setStatus(`${ACTIONS.find(a => a.id === action).label} is now ${padName(n)}.`);
+    render();
+  }
+
+  const foot = el('div', 'controls-foot');
+  const reset = el('button', 'secondary-button', 'Reset to defaults');
+  reset.type = 'button';
+  reset.addEventListener('click', () => {
+    endCapture();
+    controls.reset();
+    setStatus('Controls reset to the defaults.');
+    render();
+  });
+  const done = el('button', 'button', 'Done');
+  done.type = 'button';
+  foot.append(reset, done);
+
+  dialog.append(title, status, body, foot);
+  overlay.appendChild(dialog);
+  document.body.appendChild(overlay);
+  render();
+
+  const onPad = () => render();
+  window.addEventListener('gamepadconnected', onPad);
+  window.addEventListener('gamepaddisconnected', onPad);
+
+  function close() {
+    endCapture();
+    window.removeEventListener('keydown', onDialogKey, true);
+    window.removeEventListener('gamepadconnected', onPad);
+    window.removeEventListener('gamepaddisconnected', onPad);
+    overlay.remove();
+    open = false;
+    if (returnTo && returnTo.focus) returnTo.focus();
+  }
+
+  function onDialogKey(e) {
+    if (capture) return;
+    if (e.code === 'Escape') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      close();
+    } else if (e.key === 'Tab') {
+      const items = [...dialog.querySelectorAll('button')];
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+  }
+
+  window.addEventListener('keydown', onDialogKey, true);
+  done.addEventListener('click', close);
+  overlay.addEventListener('pointerdown', e => {
+    if (e.target === overlay) close();
+  });
+  done.focus();
+}

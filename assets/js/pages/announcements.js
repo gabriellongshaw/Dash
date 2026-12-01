@@ -9,6 +9,8 @@ import { mountSound } from '../components/sound.js';
 import { button, messageFor } from '../components/ui.js';
 import { createListTools } from '../components/listtools.js';
 import { mountVersion } from '../components/version.js';
+import { setSvg, setIconText, safeVersion } from '../core/dom.js';
+import { initGamepadNav } from '../core/controls.js';
 
 const $ = id => document.getElementById(id);
 
@@ -65,6 +67,7 @@ document.addEventListener('DOMContentLoaded', () => {
   detectTouch();
   initGraphics();
   initPageFadeIn();
+  initGamepadNav();
   profile.init();
   initAudio(1);
   mountSound(document.querySelector('.shop-bar-right'), { first: true });
@@ -145,7 +148,7 @@ document.addEventListener('DOMContentLoaded', () => {
     body.value = initial.body;
     const pin = make('button', 'ann-pin');
     pin.type = 'button';
-    pin.innerHTML = `${PIN}<span>Pin to top</span>`;
+    setIconText(pin, PIN, 'Pin to top');
     const syncPin = () => {
       pin.classList.toggle('on', pinned);
       pin.setAttribute('aria-pressed', String(pinned));
@@ -194,7 +197,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (item.version) head.appendChild(make('span', 'poll-state ann-version', `v${item.version}`));
     if (item.pinned) {
       const badge = make('span', 'poll-state ann-pinned');
-      badge.innerHTML = PIN;
+      setSvg(badge, PIN);
       badge.appendChild(make('span', '', 'Pinned'));
       head.appendChild(badge);
     }
@@ -204,15 +207,15 @@ document.addEventListener('DOMContentLoaded', () => {
     const edit = make('div', 'poll-edit-wrap hidden');
 
     function renderView() {
-      view.innerHTML = '';
+      view.replaceChildren();
       view.appendChild(make('h2', 'poll-title', item.title));
       if (item.body) view.appendChild(make('p', 'poll-body', item.body));
-      if (item.version) {
+      if (safeVersion(item.version)) {
         const link = make('a', 'poll-tool ann-release');
-        link.href = `${RELEASES}v${item.version}`;
+        link.href = `${RELEASES}v${safeVersion(item.version)}`;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
-        link.innerHTML = `<span>View release on GitHub</span>${LINK}`;
+        setIconText(link, LINK, 'View release on GitHub', { iconFirst: false });
         view.appendChild(link);
       }
       if (!data.admin) return;
@@ -291,7 +294,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function renderList() {
-    list.innerHTML = '';
+    list.replaceChildren();
     if (!loaded) {
       if (failed || profile.session.status === 'unavailable') {
         list.appendChild(make('p', 'quest-empty', 'Could not load announcements.'));
@@ -308,12 +311,12 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function buildComposer() {
-    composer.innerHTML = '';
+    composer.replaceChildren();
     const toggle = make('button', 'secondary-button poll-compose-toggle');
     toggle.type = 'button';
     const label = make('span', '', 'New announcement');
     const icon = make('span', 'poll-compose-icon');
-    icon.innerHTML = PLUS;
+    setSvg(icon, PLUS);
     toggle.append(icon, label);
     const panel = make('div', 'friend-card poll-composer hidden');
     const form = buildForm({ tag: 'update', title: '', body: '', pinned: false }, 'Post', async payload => {

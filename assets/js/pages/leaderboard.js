@@ -11,6 +11,8 @@ import { initGraphics } from '../core/graphics.js';
 import { initAudio } from '../core/audio.js';
 import { mountSound } from '../components/sound.js';
 import { mountVersion } from '../components/version.js';
+import { safeImageSrc } from '../core/dom.js';
+import { initGamepadNav } from '../core/controls.js';
 
 const $ = id => document.getElementById(id);
 
@@ -29,6 +31,7 @@ document.addEventListener('DOMContentLoaded', () => {
   detectTouch();
   initGraphics();
   initPageFadeIn();
+  initGamepadNav();
   profile.init();
   initAudio(1);
   mountSound(document.querySelector('.shop-bar-right'), { first: true });
@@ -73,10 +76,10 @@ document.addEventListener('DOMContentLoaded', () => {
       return fallback;
     };
     let avatar = initial();
-    if (entry.photo) {
+    if (safeImageSrc(entry.photo)) {
       avatar = document.createElement('img');
       avatar.className = 'rank-avatar';
-      avatar.src = entry.photo;
+      avatar.src = safeImageSrc(entry.photo);
       avatar.alt = '';
       avatar.referrerPolicy = 'no-referrer';
       avatar.addEventListener('error', () => avatar.replaceWith(initial()));
@@ -109,7 +112,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function message(text, retry) {
     shown = '';
-    list.innerHTML = '';
+    list.replaceChildren();
     const p = document.createElement('p');
     p.className = 'quest-empty';
     p.textContent = text;
@@ -125,7 +128,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function skeleton() {
     shown = '';
-    list.innerHTML = '';
+    list.replaceChildren();
     for (let i = 0; i < 6; i++) {
       const el = row({ id: '', name: '        ', score: '0000' }, i + 1, i, false);
       el.classList.add('skeleton');
@@ -135,7 +138,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function renderEntries(entries, myRank) {
     const uid = mineId();
-    list.innerHTML = '';
+    list.replaceChildren();
     if (!entries.length) {
       message('No scores yet. Be the first!');
       return;

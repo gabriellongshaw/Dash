@@ -1,6 +1,8 @@
 import { audio } from '../core/audio.js';
 import { graphics } from '../core/graphics.js';
 import { hideEl, showEl } from '../core/motion.js';
+import { setSvg } from '../core/dom.js';
+import { openControls } from './controls-ui.js';
 
 const ICON =
   '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9"/><path d="M17 7h3"/><circle cx="15" cy="7" r="2"/><path d="M4 17h3"/><path d="M11 17h9"/><circle cx="9" cy="17" r="2"/></svg>';
@@ -26,7 +28,7 @@ export function mountSound(parent, { className = 'sound-btn', first = false } = 
   btn.dataset.silent = '';
   btn.setAttribute('aria-haspopup', 'true');
   btn.setAttribute('aria-expanded', 'false');
-  btn.innerHTML = ICON;
+  setSvg(btn, ICON);
   btn.setAttribute('aria-label', 'Settings');
   btn.title = 'Settings';
 
@@ -89,7 +91,18 @@ export function mountSound(parent, { className = 'sound-btn', first = false } = 
   });
 
   setting.append(settingLabel, segment);
-  menu.append(divider, setting);
+
+  const controlsBtn = document.createElement('button');
+  controlsBtn.type = 'button';
+  controlsBtn.className = 'sound-link';
+  controlsBtn.dataset.silent = '';
+  controlsBtn.textContent = 'Controls';
+  controlsBtn.setAttribute('aria-haspopup', 'dialog');
+  controlsBtn.addEventListener('click', () => {
+    close();
+    openControls();
+  });
+  menu.append(divider, setting, controlsBtn);
 
   const isOpen = () => !menu.classList.contains('hidden') && !menu.classList.contains('closing');
 

@@ -6,11 +6,13 @@ import { initAudio } from '../core/audio.js';
 import { MODES, getMode, setMode } from '../core/mode.js';
 import { resolveLook, resolveWorld } from '../core/cosmetics.js';
 import { ClassicPreview, ThirdPreview } from '../components/modepreview.js';
+import { initGamepadNav } from '../core/controls.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   detectTouch();
   initGraphics();
   initPageFadeIn();
+  initGamepadNav();
   profile.init();
   initAudio(1);
 
