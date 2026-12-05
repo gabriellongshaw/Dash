@@ -28,6 +28,34 @@
   }
 }
 
+@media (max-width: 359px) {
+  .home-top {
+    gap: 6px;
+  }
+  .home-nav,
+  .home-tools {
+    gap: 6px;
+  }
+  .home-top .nav-button,
+  .home-top .sound-btn,
+  .home-top .account-btn,
+  .home-top .account-chip {
+    min-width: 36px;
+    height: 36px;
+  }
+  .home-top .nav-button,
+  .home-top .sound-btn {
+    width: 36px;
+  }
+  .home-top .account-btn {
+    width: 36px;
+  }
+  .home-top .account-avatar {
+    width: 28px;
+    height: 28px;
+  }
+}
+
 @container homenav (min-width: 580px) {
   .nav-button {
     padding: 0 16px 0 12px;

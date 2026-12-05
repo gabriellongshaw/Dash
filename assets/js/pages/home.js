@@ -20,7 +20,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initGamepadNav();
   profile.init();
   initAudio(1);
-  mountSound(document.querySelector('.home-nav'));
+  mountSound(document.querySelector('.home-tools'), { first: true });
   mountAccount(document.getElementById('account'), './');
   mountVersion(document.querySelector('.credits-container'), { href: 'announcements/', inline: true });
 
