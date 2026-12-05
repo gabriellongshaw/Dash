@@ -156,7 +156,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
 }
 
 .shop-inner > * {
@@ -490,36 +490,32 @@
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-x;
-  scroll-snap-type: x proximity;
 }
 
 .tabs.tabs-scroll::-webkit-scrollbar {
   display: none;
 }
 
-.tabs.tabs-scroll.can-right:not(.can-left) {
-  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
-  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+.tabs.tabs-scroll.tabs-fade {
+  isolation: isolate;
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-l, 0px), #000 calc(100% - var(--fade-r, 0px)), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-l, 0px), #000 calc(100% - var(--fade-r, 0px)), transparent 100%);
 }
 
-.tabs.tabs-scroll.can-left:not(.can-right) {
-  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent);
-  mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent);
-}
-
-.tabs.tabs-scroll.can-left.can-right {
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
-  mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
+.tabs.tabs-scroll {
+  gap: 2px;
 }
 
 .tabs.tabs-scroll .tab {
   flex: 1 0 auto;
   padding: 8px 14px;
+  font-size: 0.84rem;
   white-space: nowrap;
-  scroll-snap-align: center;
 }
 
 .tabs.tabs-scroll .tab-pill {
+  z-index: -1;
+  will-change: auto;
   left: 0;
   width: var(--pill-w, 0);
   transform: translateX(var(--pill-x, 4px));
