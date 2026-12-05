@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseCommit, bumpFor, newest, forcedBump, nextVersion, headline, summary, notesFor } from '../scripts/release-lib.mjs';
+import { parseCommit, bumpFor, newest, forcedBump, nextVersion, headline, playerNotes, playerTitle, notesFor } from '../scripts/release-lib.mjs';
 
 const commits = subjects => subjects.map((subject, i) => parseCommit(`a${i}`.padEnd(40, '0'), subject));
 
@@ -60,7 +60,7 @@ test('notes group commits and the summary lists them', () => {
   assert.match(notes, /## Fixes/);
   assert.match(notes, /## Maintenance/);
   assert.match(notes, /compare\/v1\.0\.0\.\.\.v1\.1\.0/);
-  assert.equal(summary(list), 'New: Add settings page\nFixed: Tabs');
+  assert.equal(playerNotes(list), '\u2022 New: Add settings page\n\u2022 Fixed: Tabs');
 });
 
 test('maintenance lines use the scope, or the type when there is none', () => {
@@ -92,4 +92,26 @@ test('newest picks the highest version, not the last in the list', () => {
   assert.equal(newest(['v1.9.0', 'v1.10.0', 'v1.2.0']), 'v1.10.0');
   assert.equal(newest(['v2.0.0', 'v10.1.0', 'v9.6.0']), 'v10.1.0');
   assert.equal(newest([]), null);
+});
+
+test('announcements hide internal changes and never show a count', () => {
+  const list = commits(['feat(release): build titles', 'fix(pwa): refresh cache', 'feat: add settings page', 'fix(tabs): scrolling selectors', 'chore: bump deps']);
+  const body = playerNotes(list);
+  assert.equal(body, '\u2022 New: Add settings page\n\u2022 Fixed: Scrolling selectors');
+  assert.doesNotMatch(body, /more/);
+});
+
+test('player trailers and written notes replace generated lines', () => {
+  const list = [parseCommit('a'.padEnd(40, '0'), 'feat(settings): add settings page', 'Player: A new settings page for sound and controls'), parseCommit('b'.padEnd(40, '0'), 'fix: thing')];
+  assert.equal(playerNotes(list), '\u2022 A new settings page for sound and controls');
+  assert.equal(playerNotes(list, { notes: ['Hand written'] }), '\u2022 Hand written');
+});
+
+test('announcement titles are plain, using written or curated titles when present', () => {
+  const list = commits(['feat(settings): add settings page', 'fix(tabs): scrolling selectors']);
+  assert.equal(playerTitle('v1.23.0', list), 'Dash 1.23.0: New features and fixes');
+  assert.equal(playerTitle('v1.23.0', commits(['feat: add thing'])), 'Dash 1.23.0: New features');
+  assert.equal(playerTitle('v1.23.0', commits(['fix: thing'])), 'Dash 1.23.0: Fixes and improvements');
+  assert.equal(playerTitle('v1.23.0', list, { title: 'better tabs' }), 'Dash 1.23.0: Better tabs');
+  assert.equal(playerTitle('v1.23.0', list, null, 'polls'), 'Dash 1.23.0: Polls');
 });

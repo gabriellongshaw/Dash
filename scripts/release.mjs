@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { SEMVER, parseCommit, bumpFor, newest, nextVersion, headline, summary, notesFor as buildNotes } from './release-lib.mjs';
+import { SEMVER, parseCommit, bumpFor, newest, nextVersion, headline, playerNotes, playerTitle, notesFor as buildNotes } from './release-lib.mjs';
 
 const repo = process.env.GITHUB_REPOSITORY;
 const token = process.env.GITHUB_TOKEN;
@@ -23,6 +23,11 @@ const count = countValue === 'all' || countValue === '' ? Infinity : Math.max(1,
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).trim();
 
 const titles = JSON.parse(readFileSync(new URL('./release-titles.json', import.meta.url), 'utf8'));
+const written = JSON.parse(readFileSync(new URL('./player-notes.json', import.meta.url), 'utf8'));
+const announcementFor = (tag, commits) => ({
+  title: playerTitle(tag, commits, written[tag], titles[tag]),
+  body: playerNotes(commits, written[tag])
+});
 
 const isAncestor = (tag, ref) => {
   try {
@@ -151,7 +156,8 @@ async function releaseNext() {
     console.log(`released ${version}`);
     writeVersion(version);
   }
-  await announce(version, title, summary(commits), commitTime(head), replaced);
+  const note = announcementFor(version, commits);
+  await announce(version, note.title, note.body, commitTime(head), replaced);
 }
 
 function orderedTimes(list) {
@@ -169,10 +175,9 @@ async function announceRecent() {
     const index = list.indexOf(tag);
     const prev = index ? list[index - 1] : null;
     const commits = commitsBetween(prev, tag);
-    const title = titles[tag] ? `Dash ${tag.slice(1)}: ${titles[tag]}` : headline(tag, commits);
-    const body = summary(commits);
+    const { title, body } = announcementFor(tag, commits);
     const at = times.get(tag);
-    console.log(`announce ${tag}: ${title}`);
+    console.log(`announce ${tag}: ${title}\n${body}`);
     if (dry) continue;
     await announce(tag, title, body, at, refresh);
   }

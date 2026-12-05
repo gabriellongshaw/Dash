@@ -1,0 +1,26 @@
+{
+  "v1.20.0": {
+    "title": "Settings page",
+    "notes": [
+      "New settings page for sound, blur and remapping your controls",
+      "Settings now sits next to your account on the home screen so the top buttons are less cramped",
+      "The tabs in the shop, polls and announcements scroll sideways instead of squashing together"
+    ]
+  },
+  "v1.21.0": {
+    "title": "Controls menu polish",
+    "notes": [
+      "The controls menu now fades in and out, and keeps its title and buttons in view while you scroll",
+      "Tidier spacing and smoother button presses on the settings page"
+    ]
+  },
+  "v1.22.0": {
+    "title": "Touch controls and easier remapping",
+    "notes": [
+      "Choose how you play on a touchscreen: tap the sides of the screen in side view, or use on-screen buttons",
+      "Third person now has optional on-screen buttons for moving, jumping and sliding",
+      "Remapping a control shows a clear prompt with a Cancel button",
+      "The update notice looks better and only appears once"
+    ]
+  }
+}

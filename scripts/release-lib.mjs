@@ -13,6 +13,7 @@ export function parseCommit(sha, subject, body = '') {
     type: match ? match[1] : 'other',
     scope: match && match[2] ? match[2] : '',
     text: match ? match[4] : subject,
+    notes: [...body.matchAll(/^Player:\s*(.+)$/gim)].map(m => m[1].trim()),
     breaking: !!(match && match[3]) || /^BREAKING[ -]CHANGE:/m.test(body),
     force: forcedBump(`${subject}\n${body}`)
   };
@@ -148,11 +149,39 @@ export function headline(version, list, fallback) {
   return clip(`${prefix}: ${sentence(all.slice(0, k))}`, TITLE_MAX);
 }
 
-export function summary(list) {
-  const feats = list.filter(c => c.type === 'feat').map(c => `New: ${capital(tidy(c.text))}`);
-  const fixes = list.filter(c => c.type === 'fix' || c.type === 'perf').map(c => `Fixed: ${capital(tidy(c.text))}`);
-  const lines = [...feats.slice(0, 8), ...fixes.slice(0, 8)];
-  const extra = feats.length + fixes.length - lines.length;
-  if (extra > 0) lines.push(`And ${extra} more changes`);
-  return lines.join('\n').slice(0, 1500);
+const INTERNAL_SCOPES = ['release', 'pwa', 'test', 'tests', 'ci', 'build', 'deps', 'workflow', 'docs'];
+const BULLET = '\u2022 ';
+const NOTE_MAX = 6;
+
+const visible = c => !INTERNAL_SCOPES.includes(c.scope);
+
+function seen(lines) {
+  const keys = new Set();
+  return lines.filter(line => {
+    const key = line.toLowerCase();
+    if (keys.has(key)) return false;
+    keys.add(key);
+    return true;
+  });
+}
+
+export function playerNotes(list, written = null) {
+  const hand = written && written.notes && written.notes.length ? written.notes : null;
+  const trailers = list.flatMap(c => c.notes || []);
+  const generated = list
+    .filter(c => (c.type === 'feat' || c.type === 'fix' || c.type === 'perf') && visible(c))
+    .map(c => `${c.type === 'feat' ? 'New' : 'Fixed'}: ${capital(tidy(c.text))}`);
+  const lines = seen(hand || (trailers.length ? trailers : generated)).slice(0, NOTE_MAX);
+  return lines.map(line => `${BULLET}${line}`).join('\n').slice(0, 1500);
+}
+
+export function playerTitle(version, list, written = null, curated = '') {
+  const prefix = `Dash ${version.slice(1)}`;
+  const chosen = (written && written.title) || curated;
+  if (chosen) return clip(`${prefix}: ${capital(chosen)}`, TITLE_MAX);
+  const feats = list.some(c => c.type === 'feat' && visible(c));
+  const fixes = list.some(c => (c.type === 'fix' || c.type === 'perf') && visible(c));
+  if (feats && fixes) return `${prefix}: New features and fixes`;
+  if (feats) return `${prefix}: New features`;
+  return `${prefix}: Fixes and improvements`;
 }

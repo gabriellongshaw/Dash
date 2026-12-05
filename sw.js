@@ -1,5 +1,5 @@
 
-const CACHE_VERSION = 'f9d03acac621';
+const CACHE_VERSION = '2e5cc00836b4';
 const PRECACHE = [
   "announcements/index.html",
   "assets/css/animations.css",

@@ -112,7 +112,7 @@ Releases are automatic. Every push to `main` runs `.github/workflows/release.yml
 - A major version never needs those markers. Either put `[major]` anywhere in a commit message (or `[minor]` / `[patch]` to raise a release to at least that size), or run the workflow by hand in `release` mode with the `bump` input set to `major`, `minor` or `patch`. The manual input is exact and also releases when no commit would. The biggest of all the signals wins, so `[major]` beats a plain `feat`.
 - The base version is the nearest `v*` tag behind `HEAD` (the highest one if several sit on the same commit), not the highest number in the repository. A stray or higher-numbered tag on an old commit cannot change the next version. If the computed tag already exists on a commit in this branch the script stops instead of making a duplicate.
 - It creates the tag and a GitHub Release with notes grouped into features, fixes and maintenance. The release title is built from every feature and fix since the last tag (up to three named, then a count), not from one commit. The logic is in `scripts/release-lib.mjs`.
-- It posts an update announcement through the API action `publishRelease`, once per version.
+- It posts an update announcement through the API action `publishRelease`, once per version. Announcements are written for players, not developers: the title is plain (a hand-written title from `scripts/player-notes.json`, then the curated title in `scripts/release-titles.json`, then "New features and fixes"), and the body is a short bullet list with internal changes (`release`, `pwa`, `test`, `ci`, `build`, `deps`, `docs`) left out and no "and N more" count. For player-friendly wording, add a `Player: <one plain sentence>` line to a commit body, which replaces that commit's generated line, or add the version to `scripts/player-notes.json` with a `title` and `notes`, which replaces everything. GitHub release notes and titles stay developer-focused.
 
 Setup:
 
@@ -162,7 +162,7 @@ The gear button on every page opens a small menu with Music, Sound effects and B
 - `leaderboard/` — weekly and all-time rankings
 - `assets/js/core/` — audio and music, difficulty curve, theme, profile (guest and cloud saves), Firebase loader, cosmetics, worlds, quests, leaderboard, utilities
 - `server/` — friends, gifting, privacy, blocking, polls and announcements logic used by the API
-- `scripts/` — release automation (`release.mjs`, `release-lib.mjs`, `release-titles.json`) and the service worker builder
+- `scripts/` — release automation (`release.mjs`, `release-lib.mjs`, `release-titles.json`, `player-notes.json`) and the service worker builder
 - `tests/` — API and release tests
 - `.github/workflows/` — release workflow
 - `api/` — Vercel API that validates runs and owns coins, items, quests and scores
