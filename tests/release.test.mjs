@@ -21,10 +21,11 @@ test('patch releases list the fixes', () => {
   assert.equal(headline('v1.8.1', list), 'Dash 1.8.1: Fixed obstacle spawning, touch input lag and menu styles');
 });
 
-test('long lists are summarised with a count and stay within the limit', () => {
+test('long lists show only what fits, never a vague count', () => {
   const list = commits(['feat: add alpha thing', 'feat: add beta thing', 'feat: add gamma thing', 'feat: add delta thing', 'feat: add epsilon thing']);
   const title = headline('v2.0.0', list);
-  assert.match(title, /Alpha thing, beta thing and gamma thing and 2 more|Alpha thing, beta thing, gamma thing and 2 more/);
+  assert.equal(title, 'Dash 2.0.0: Alpha thing, beta thing and gamma thing');
+  assert.doesNotMatch(title, /more/);
   assert.ok(title.length <= 120);
   const wordy = commits([`feat: add ${'very long feature name '.repeat(6)}`, 'feat: add another long feature name that keeps going and going', 'feat: add third']);
   assert.ok(headline('v2.1.0', wordy).length <= 120);
@@ -60,6 +61,14 @@ test('notes group commits and the summary lists them', () => {
   assert.match(notes, /## Maintenance/);
   assert.match(notes, /compare\/v1\.0\.0\.\.\.v1\.1\.0/);
   assert.equal(summary(list), 'New: Add settings page\nFixed: Tabs');
+});
+
+test('maintenance lines use the scope, or the type when there is none', () => {
+  const list = commits(['docs: describe settings page', 'chore(pwa): refresh service worker', 'feat(ui): add thing']);
+  const notes = notesFor(list, 'v1.0.0', 'v1.1.0', '5 December 2026', 'me/dash');
+  assert.match(notes, /- \*\*docs:\*\* describe settings page/);
+  assert.match(notes, /- \*\*pwa:\*\* refresh service worker/);
+  assert.match(notes, /- \*\*ui:\*\* add thing/);
 });
 
 test('a [major] marker forces a major release without ! or a footer', () => {

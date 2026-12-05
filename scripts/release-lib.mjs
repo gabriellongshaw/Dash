@@ -59,7 +59,12 @@ export function clip(text, max) {
   return `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,;:.-]+$/, '')}…`;
 }
 
-const line = (c, hash = true) => `- ${c.scope ? `**${c.scope}:** ` : ''}${c.text}${hash ? ` (${c.sha.slice(0, 7)})` : ''}`;
+const label = c => c.scope || (MAINTENANCE.includes(c.type) ? c.type : '');
+
+const line = (c, hash = true) => {
+  const tag = label(c);
+  return `- ${tag ? `**${tag}:** ` : ''}${c.text}${hash ? ` (${c.sha.slice(0, 7)})` : ''}`;
+};
 
 export function notesFor(list, from, to, date, repo) {
   const groups = [
@@ -132,22 +137,15 @@ function entries(list) {
 export function headline(version, list, fallback) {
   const prefix = `Dash ${version.slice(1)}`;
   if (fallback) return clip(`${prefix}: ${capital(fallback)}`, TITLE_MAX);
-  const all = entries(list);
+  const all = entries(list).map(e => e.text);
   if (!all.length) {
     const other = list.find(c => c.type !== 'other') || list[0];
     return other ? clip(`${prefix}: ${capital(tidy(other.text))}`, TITLE_MAX) : prefix;
   }
   const room = TITLE_MAX - prefix.length - 2;
-  const total = all.reduce((sum, e) => sum + e.count, 0);
-  const render = k => {
-    const shown = all.slice(0, k);
-    const left = total - shown.reduce((sum, e) => sum + e.count, 0);
-    const names = shown.map(e => e.text);
-    return sentence(left > 0 ? [...names, `${left} more`] : names);
-  };
   let k = Math.min(3, all.length);
-  while (k > 1 && render(k).length > room) k -= 1;
-  return clip(`${prefix}: ${render(k)}`, TITLE_MAX);
+  while (k > 1 && sentence(all.slice(0, k)).length > room) k -= 1;
+  return clip(`${prefix}: ${sentence(all.slice(0, k))}`, TITLE_MAX);
 }
 
 export function summary(list) {
@@ -155,6 +153,6 @@ export function summary(list) {
   const fixes = list.filter(c => c.type === 'fix' || c.type === 'perf').map(c => `Fixed: ${capital(tidy(c.text))}`);
   const lines = [...feats.slice(0, 8), ...fixes.slice(0, 8)];
   const extra = feats.length + fixes.length - lines.length;
-  if (extra > 0) lines.push(`And ${extra} more`);
+  if (extra > 0) lines.push(`And ${extra} more changes`);
   return lines.join('\n').slice(0, 1500);
 }
