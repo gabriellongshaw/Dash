@@ -22,5 +22,20 @@
   "v1.8.1": "Obstacle spawning and touch input fixes",
   "v1.9.0": "50 new items, announcements page and UI animations",
   "v1.10.0": "Release automation and announcement fixes",
-  "v1.10.1": "Release announce and refresh modes"
+  "v1.10.1": "Release announce and refresh modes",
+  "v1.10.2": "Announce mode and original release dates",
+  "v1.10.3": "Replaced tags, skip marker and refresh mode",
+  "v1.11.0": "Version label, list search and sorting, and release links",
+  "v1.11.1": "Release headlines, button sizes and entrance animation fixes",
+  "v1.11.2": "Top nav squashing fix",
+  "v1.11.3": "Announcement date ordering fix",
+  "v1.11.4": "Description and meta tag fixes",
+  "v1.12.0": "How to play guide, AdSense and constant jump gravity",
+  "v1.13.0": "Tighter 3D camera, denser layouts and better textures",
+  "v1.14.0": "3D buildings, thicker skyline and lane-width drone hurdles",
+  "v1.15.0": "Forward slide pose, new obstacle surfaces and constant jump time",
+  "v1.16.0": "Splayed-leg slide, double-jump flip and jump buffering",
+  "v1.17.0": "Per-world roads, leaderboard retries and slide fixes",
+  "v1.18.0": "Installable app, power-ups, achievements, gamepad and key remapping",
+  "v1.19.0": "Paged announcements and release removal"
 }
