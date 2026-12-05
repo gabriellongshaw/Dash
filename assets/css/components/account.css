@@ -218,7 +218,11 @@
   text-align: left;
   cursor: pointer;
   touch-action: manipulation;
-  transition: background 0.15s ease;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.sound-option:active {
+  transform: scale(0.98);
 }
 
 .sound-option:hover {
@@ -329,6 +333,8 @@
   font-weight: 600;
   text-align: left;
   cursor: pointer;
+  touch-action: manipulation;
+  transition: background 0.15s ease, transform 0.15s ease;
 }
 
 .sound-menu .sound-link {
@@ -339,8 +345,17 @@
 .sound-link-arrow {
   display: inline-flex;
   color: var(--meta-text);
+  transition: color 0.15s ease;
 }
 
 .sound-link:hover {
   background: var(--secondary-bg);
+}
+
+.sound-link:hover .sound-link-arrow {
+  color: var(--text);
+}
+
+.sound-link:active {
+  transform: scale(0.98);
 }
