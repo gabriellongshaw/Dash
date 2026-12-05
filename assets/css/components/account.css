@@ -175,7 +175,7 @@
   animation: fadeIn 0.2s ease;
 }
 
-.home-nav .sound-control {
+.home-tools .sound-control {
   animation: fadeInUp 0.5s cubic-bezier(0.33, 1, 0.68, 1) 0.18s backwards;
 }
 
@@ -329,6 +329,16 @@
   font-weight: 600;
   text-align: left;
   cursor: pointer;
+}
+
+.sound-menu .sound-link {
+  border-radius: 10px;
+  font-size: 0.9rem;
+}
+
+.sound-link-arrow {
+  display: inline-flex;
+  color: var(--meta-text);
 }
 
 .sound-link:hover {

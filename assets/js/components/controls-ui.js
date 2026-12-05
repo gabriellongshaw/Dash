@@ -5,7 +5,7 @@ const CSS = new URL('../../css/components/controls.css', import.meta.url).href;
 
 let open = false;
 
-function ensureStyles() {
+export function ensureStyles() {
   if (document.querySelector('link[data-controls-css]')) return;
   const link = document.createElement('link');
   link.rel = 'stylesheet';
@@ -46,25 +46,15 @@ function nextPadButton(cancelled) {
   });
 }
 
-export function openControls() {
-  if (open) return;
-  open = true;
+export function createControlsEditor() {
   ensureStyles();
-  document.dispatchEvent(new CustomEvent('dash:controls-open'));
-  const returnTo = document.activeElement;
-
-  const overlay = el('div', 'controls-overlay');
-  const dialog = el('div', 'controls-dialog');
-  dialog.setAttribute('role', 'dialog');
-  dialog.setAttribute('aria-modal', 'true');
-  dialog.setAttribute('aria-labelledby', 'controls-title');
-  const title = el('h2', 'controls-title', 'Controls');
-  title.id = 'controls-title';
+  const root = el('div', 'controls-editor');
   const status = el('p', 'controls-status');
   status.setAttribute('role', 'status');
-
   const body = el('div', 'controls-body');
+  root.append(status, body);
   let capture = null;
+  let dead = false;
 
   const setStatus = text => {
     status.textContent = text;
@@ -77,7 +67,7 @@ export function openControls() {
   }
 
   function slotButton(label, text, onActivate) {
-    const b = el('button', 'controls-slot', text || '—');
+    const b = el('button', 'controls-slot', text || '\u2014');
     b.type = 'button';
     b.dataset.silent = '';
     b.setAttribute('aria-label', label);
@@ -87,7 +77,8 @@ export function openControls() {
   }
 
   function render() {
-    const keep = document.activeElement && dialog.contains(document.activeElement) ? document.activeElement.dataset.id : null;
+    if (dead) return;
+    const keep = document.activeElement && root.contains(document.activeElement) ? document.activeElement.dataset.id : null;
     body.replaceChildren();
     const keyHead = el('h3', 'controls-head', 'Keyboard');
     const keyList = el('div', 'controls-list');
@@ -135,7 +126,7 @@ export function openControls() {
     controls.hold();
     const token = {};
     capture = token;
-    btn.textContent = 'Press a key…';
+    btn.textContent = 'Press a key\u2026';
     setStatus('Press the new key. Escape cancels, Backspace clears.');
     const onKey = e => {
       e.preventDefault();
@@ -168,16 +159,16 @@ export function openControls() {
     controls.hold();
     const token = {};
     capture = token;
-    btn.textContent = 'Press a button…';
+    btn.textContent = 'Press a button\u2026';
     setStatus('Press the new gamepad button. Click anywhere to cancel.');
     const cancel = () => capture !== token;
     const stop = () => {
       if (capture === token) endCapture();
       render();
     };
-    dialog.addEventListener('pointerdown', stop, { once: true });
+    root.addEventListener('pointerdown', stop, { once: true });
     const n = await nextPadButton(cancel);
-    dialog.removeEventListener('pointerdown', stop);
+    root.removeEventListener('pointerdown', stop);
     if (cancel()) return;
     endCapture();
     controls.setPad(action, slot, n);
@@ -186,40 +177,68 @@ export function openControls() {
     render();
   }
 
+  const onPad = () => render();
+  window.addEventListener('gamepadconnected', onPad);
+  window.addEventListener('gamepaddisconnected', onPad);
+  render();
+
+  return {
+    node: root,
+    get capturing() {
+      return !!capture;
+    },
+    reset() {
+      endCapture();
+      controls.reset();
+      setStatus('Controls reset to the defaults.');
+      render();
+    },
+    destroy() {
+      dead = true;
+      endCapture();
+      window.removeEventListener('gamepadconnected', onPad);
+      window.removeEventListener('gamepaddisconnected', onPad);
+    }
+  };
+}
+
+export function openControls() {
+  if (open) return;
+  open = true;
+  document.dispatchEvent(new CustomEvent('dash:controls-open'));
+  const returnTo = document.activeElement;
+
+  const overlay = el('div', 'controls-overlay');
+  const dialog = el('div', 'controls-dialog');
+  dialog.setAttribute('role', 'dialog');
+  dialog.setAttribute('aria-modal', 'true');
+  dialog.setAttribute('aria-labelledby', 'controls-title');
+  const title = el('h2', 'controls-title', 'Controls');
+  title.id = 'controls-title';
+  const editor = createControlsEditor();
+
   const foot = el('div', 'controls-foot');
   const reset = el('button', 'secondary-button', 'Reset to defaults');
   reset.type = 'button';
-  reset.addEventListener('click', () => {
-    endCapture();
-    controls.reset();
-    setStatus('Controls reset to the defaults.');
-    render();
-  });
+  reset.addEventListener('click', () => editor.reset());
   const done = el('button', 'button', 'Done');
   done.type = 'button';
   foot.append(reset, done);
 
-  dialog.append(title, status, body, foot);
+  dialog.append(title, editor.node, foot);
   overlay.appendChild(dialog);
   document.body.appendChild(overlay);
-  render();
-
-  const onPad = () => render();
-  window.addEventListener('gamepadconnected', onPad);
-  window.addEventListener('gamepaddisconnected', onPad);
 
   function close() {
-    endCapture();
+    editor.destroy();
     window.removeEventListener('keydown', onDialogKey, true);
-    window.removeEventListener('gamepadconnected', onPad);
-    window.removeEventListener('gamepaddisconnected', onPad);
     overlay.remove();
     open = false;
     if (returnTo && returnTo.focus) returnTo.focus();
   }
 
   function onDialogKey(e) {
-    if (capture) return;
+    if (editor.capturing) return;
     if (e.code === 'Escape') {
       e.preventDefault();
       e.stopImmediatePropagation();

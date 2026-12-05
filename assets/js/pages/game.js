@@ -24,7 +24,7 @@ document.addEventListener('DOMContentLoaded', () => {
   profile.init();
   initAudio(0.6);
   ads.init();
-  $('pause-btn').before(mountSound(document.querySelector('.hud-right'), { className: 'icon-button' }));
+  $('pause-btn').before(mountSound(document.querySelector('.hud-right'), { className: 'icon-button', link: 'controls' }));
 
   const third = getMode() === 'third';
   document.body.classList.toggle('mode-third', third);
