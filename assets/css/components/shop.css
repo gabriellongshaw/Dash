@@ -480,3 +480,52 @@
 .power-buy[aria-disabled="true"] {
   opacity: 0.6;
 }
+
+.tabs.tabs-scroll {
+  display: flex;
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
+  scroll-snap-type: x proximity;
+}
+
+.tabs.tabs-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.tabs.tabs-scroll.can-right:not(.can-left) {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+}
+
+.tabs.tabs-scroll.can-left:not(.can-right) {
+  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent);
+}
+
+.tabs.tabs-scroll.can-left.can-right {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
+}
+
+.tabs.tabs-scroll .tab {
+  flex: 1 0 auto;
+  padding: 8px 14px;
+  white-space: nowrap;
+  scroll-snap-align: center;
+}
+
+.tabs.tabs-scroll .tab-pill {
+  left: 0;
+  width: var(--pill-w, 0);
+  transform: translateX(var(--pill-x, 4px));
+  transition: none;
+}
+
+.tabs.tabs-scroll.tabs-ready .tab-pill {
+  transition: transform 0.38s cubic-bezier(0.34, 1.3, 0.5, 1), width 0.3s ease;
+}

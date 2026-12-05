@@ -11,6 +11,7 @@ import { createListTools } from '../components/listtools.js';
 import { mountVersion } from '../components/version.js';
 import { setSvg, setIconText } from '../core/dom.js';
 import { initGamepadNav } from '../core/controls.js';
+import { scrollTabs } from '../core/scrolltabs.js';
 
 const $ = id => document.getElementById(id);
 
@@ -110,6 +111,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const note = $('note');
   const tabs = $('tabs');
+  scrollTabs(tabs);
   const composer = $('composer');
   const list = $('list');
   let data = { admin: false, posts: [] };
@@ -816,6 +818,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const kindTabs = make('div', 'tabs poll-kind-tabs');
       kindTabs.style.setProperty('--count', kinds.length);
       kindTabs.appendChild(make('span', 'tab-pill'));
+      scrollTabs(kindTabs);
       const title = make('input', 'friend-input');
       const body = make('textarea', 'friend-input poll-text');
       const optionsBox = make('div', 'poll-options-edit hidden');

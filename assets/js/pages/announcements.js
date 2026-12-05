@@ -11,6 +11,7 @@ import { createListTools } from '../components/listtools.js';
 import { mountVersion } from '../components/version.js';
 import { setSvg, setIconText, safeVersion } from '../core/dom.js';
 import { initGamepadNav } from '../core/controls.js';
+import { scrollTabs } from '../core/scrolltabs.js';
 
 const $ = id => document.getElementById(id);
 
@@ -76,6 +77,7 @@ document.addEventListener('DOMContentLoaded', () => {
   mountVersion(document.querySelector('.shop-inner'));
 
   const tabs = $('tabs');
+  scrollTabs(tabs);
   const composer = $('composer');
   const list = $('list');
   let data = { admin: false, items: [] };
@@ -121,6 +123,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const tagTabs = make('div', 'tabs poll-kind-tabs ann-kind-tabs');
     tagTabs.style.setProperty('--count', TAGS.length);
     tagTabs.appendChild(make('span', 'tab-pill'));
+    scrollTabs(tagTabs);
     const syncTags = () => {
       tagTabs.style.setProperty('--i', TAGS.indexOf(tag));
       tagTabs.querySelectorAll('.tab').forEach(item => {

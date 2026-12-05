@@ -11,6 +11,7 @@ import { mountSound } from '../components/sound.js';
 import { mountVersion } from '../components/version.js';
 import { MAX_LEVEL, POWERUPS, POWERUP_IDS, durationOf, upgradeCost } from '../core/powerups.js';
 import { initGamepadNav } from '../core/controls.js';
+import { scrollTabs } from '../core/scrolltabs.js';
 
 const $ = id => document.getElementById(id);
 
@@ -35,6 +36,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const previewCanvas = $('preview-canvas');
   const previewBox = $('shop-preview');
   const tabs = $('tabs');
+  scrollTabs(tabs);
   const note = $('shop-note');
   let palette = readPalette();
   let kind = 'skin';
