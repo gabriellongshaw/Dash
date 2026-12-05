@@ -58,7 +58,7 @@ All music and effects are generated in the browser with the Web Audio API.
 The header fade on the shop, quests, leaderboard, friends and profile pages uses ten stacked `backdrop-filter` layers, and the game's modal backdrop uses one more. These are heavy on weaker devices, so `assets/js/core/graphics.js` switches them off by adding `no-blur` to the root element.
 
 - **Auto (default):** the frame-rate probe draws an invisible test strip (in the page's own background colour) at the top of the page. Blur is skipped on data saver, reduced transparency, or devices reporting 2 or fewer cores or 2 GB or less memory. It also measures the frame rate for a moment after load and again on the first scroll, on every page, and if the median frame takes longer than 22 ms (under about 45 fps, as in iOS Low Power Mode) blur goes off. That verdict lasts 20 minutes and is renewed whenever a page measures slow again, so switching Low Power Mode off brings blur back. Browsers that expose the battery (Chrome on Android) also turn blur off at 20% or less when not charging. Without blur the header fade is made denser so it still covers the content scrolling under it.
-- **On and Off:** the Blur control in the settings menu overrides Auto. Choosing Auto again clears the saved verdict.
+- **On and Off:** the Blur control in the settings menu (and on the Settings page) overrides Auto. Choosing Auto again clears the saved verdict.
 - **Styling:** the `.no-blur` rules sit next to the blur styles in `shop.css` and `modal.css`.
 
 ## Ads
@@ -109,7 +109,9 @@ Releases are automatic. Every push to `main` runs `.github/workflows/release.yml
 
 - It finds the latest `v*` tag and reads the conventional commits since it.
 - `feat` bumps the minor version, `fix` and `perf` bump the patch, and `!` or a `BREAKING CHANGE` footer bumps the major. Other types alone do not release.
-- It creates the tag and a GitHub Release with notes grouped into features, fixes and maintenance.
+- A major version never needs those markers. Either put `[major]` anywhere in a commit message (or `[minor]` / `[patch]` to raise a release to at least that size), or run the workflow by hand in `release` mode with the `bump` input set to `major`, `minor` or `patch`. The manual input is exact and also releases when no commit would. The biggest of all the signals wins, so `[major]` beats a plain `feat`.
+- The base version is the nearest `v*` tag behind `HEAD` (the highest one if several sit on the same commit), not the highest number in the repository. A stray or higher-numbered tag on an old commit cannot change the next version. If the computed tag already exists on a commit in this branch the script stops instead of making a duplicate.
+- It creates the tag and a GitHub Release with notes grouped into features, fixes and maintenance. The release title is built from every feature and fix since the last tag (up to three named, then a count), not from one commit. The logic is in `scripts/release-lib.mjs`.
 - It posts an update announcement through the API action `publishRelease`, once per version.
 
 Setup:
@@ -124,7 +126,23 @@ If a release commit is undone, amended or force pushed, the next push moves the 
 
 Without the secret and variable the release is still created and only the announcement is skipped.
 
-The workflow can also be run by hand from the Actions tab with a mode: `release`, `dry-run` (prints the next version and notes only) `backfill` (creates releases with notes for existing tags that have none, using the titles in `scripts/release-titles.json`) or `announce` (posts announcements for the latest releases, count set by the `count` input, a number or `all`, which is the default, with each release's original date; a version already announced is skipped) or `refresh` (rewrites the notes, titles and dates of existing releases and announcements).
+The workflow can also be run by hand from the Actions tab with a mode: `release`, `dry-run` (prints the next version and notes only) `backfill` (creates releases with notes for existing tags that have none, using the hand-written titles in `scripts/release-titles.json` where there is one, otherwise a title built from that release's commits) or `announce` (posts announcements for the latest releases, count set by the `count` input, a number or `all`, which is the default, with each release's original date; a version already announced is skipped) or `refresh` (rewrites the notes, titles and dates of existing releases and announcements).
+
+## Settings
+
+The gear button on every page opens a small menu with Music, Sound effects and Blur, plus an **All settings** button that opens the Settings page (`settings/`, `assets/js/pages/settings.js`). The page holds the same toggles plus the full Controls editor (keyboard and gamepad rebinding), and links to the guide, privacy notice and announcements. On the play page the menu has a **Controls** button instead, which opens the controls dialog, so changing keys never leaves a run.
+
+- `components/settings-rows.js` builds the Music, Sound effects and Blur rows, shared by the menu and the page.
+- `components/controls-ui.js` exports `createControlsEditor()` (used by the page and the dialog) and `openControls()`.
+- Controls are stored in `localStorage` under `dash:controls` (see `core/controls.js`).
+
+## Scrolling tabs
+
+`assets/js/core/scrolltabs.js` makes a `.tabs` selector scroll sideways instead of squashing its labels. It is used on the shop, polls and announcements pages (including the tabs inside their forms). The sliding highlight follows the active tab and the strip scrolls it into view. Quests and the leaderboard have only two or three tabs, so they keep the fixed grid.
+
+## Tests and checks
+
+`npm test` runs the tests in `tests/`, and `npm run check:sw` fails if the service worker's file list is stale. After adding or removing files run `npm run build:sw`. `.github/workflows/test.yml` runs both on pull requests and on branches other than `main`.
 
 ## Not found page
 
@@ -135,6 +153,7 @@ The workflow can also be run by hand from the Actions tab with a mode: `release`
 - `index.html` — home screen with an animated background and quick links to quests, leaderboard and friends
 - `play/` — the game page
 - `privacy/` — privacy and advertising notice
+- `settings/` — sound, blur and controls
 - `shop/` — the shop page
 - `quests/` — daily and weekly quests
 - `friends/` — usernames, friends and gifting
@@ -143,7 +162,8 @@ The workflow can also be run by hand from the Actions tab with a mode: `release`
 - `leaderboard/` — weekly and all-time rankings
 - `assets/js/core/` — audio and music, difficulty curve, theme, profile (guest and cloud saves), Firebase loader, cosmetics, worlds, quests, leaderboard, utilities
 - `server/` — friends, gifting, privacy, blocking, polls and announcements logic used by the API
-- `scripts/` — release automation
+- `scripts/` — release automation (`release.mjs`, `release-lib.mjs`, `release-titles.json`) and the service worker builder
+- `tests/` — API and release tests
 - `.github/workflows/` — release workflow
 - `api/` — Vercel API that validates runs and owns coins, items, quests and scores
 - `assets/js/components/` — game engines (Classic and third person), runner, characters, hats, obstacles, lanes, perspective renderer, world, particles, account UI
