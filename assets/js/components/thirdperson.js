@@ -16,7 +16,7 @@ import { PICKUP_UP, drawMagnetAura, drawPickup3D, drawShieldAura } from './picku
 const STEP = 1 / 90;
 const HALF = 9;
 const REACH = 12;
-const SHIFT = 22;
+const SHIFT = 10;
 const SLIDE_TIME = 0.55;
 const EYE_MIN = 120;
 const EYE_MAX = 340;
