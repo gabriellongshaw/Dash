@@ -8,21 +8,33 @@
   padding: 16px;
   background: var(--overlay-bg);
   backdrop-filter: blur(6px);
+  animation: fadeIn 0.2s ease backwards;
+}
+
+.controls-overlay.closing {
+  pointer-events: none;
+  animation: fadeOut 0.18s ease both;
 }
 
 .controls-dialog {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 0;
   width: min(560px, 100%);
   box-sizing: border-box;
   max-height: calc(100dvh - 32px);
-  padding: 20px;
+  overflow: hidden;
+  padding: 0;
   border: 1px solid var(--border);
   border-radius: var(--shape-large);
   background: var(--modal-bg);
   color: var(--modal-text);
   box-shadow: var(--shadow-soft);
+  animation: cardIn 0.25s cubic-bezier(0.33, 1, 0.68, 1) backwards;
+}
+
+.controls-overlay.closing .controls-dialog {
+  animation: popOut 0.18s ease both;
 }
 
 .controls-editor {
@@ -34,8 +46,33 @@
 }
 
 .controls-title {
+  flex-shrink: 0;
   margin: 0;
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid var(--border);
   font-size: 1.3rem;
+}
+
+.controls-dialog .controls-editor {
+  gap: 0;
+  padding: 0 16px 0 20px;
+}
+
+.controls-dialog .controls-status {
+  margin: 8px 0 0;
+}
+
+.controls-dialog .controls-body {
+  padding: 0 4px 12px 0;
+}
+
+.controls-dialog .controls-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 12px 0 6px;
+  background: var(--modal-bg);
 }
 
 .controls-status {
@@ -114,6 +151,16 @@
   font-size: 0.82rem;
   font-weight: 700;
   cursor: pointer;
+  touch-action: manipulation;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.15s ease;
+}
+
+.controls-slot:hover {
+  border-color: var(--accent-fill);
+}
+
+.controls-slot:active {
+  transform: scale(0.97);
 }
 
 .controls-slot.empty {
@@ -123,11 +170,17 @@
 .controls-foot {
   display: flex;
   justify-content: space-between;
+  flex-shrink: 0;
   gap: 10px;
-  padding-top: 6px;
+  padding: 14px 20px 20px;
+  border-top: 1px solid var(--border);
 }
 
 .controls-foot > * {
   flex: 1;
   min-width: 0;
+  padding-left: 0.9rem;
+  padding-right: 0.9rem;
+  white-space: normal;
+  line-height: 1.2;
 }

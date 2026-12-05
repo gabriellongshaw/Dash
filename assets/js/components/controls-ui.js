@@ -218,7 +218,7 @@ export function openControls() {
   const editor = createControlsEditor();
 
   const foot = el('div', 'controls-foot');
-  const reset = el('button', 'secondary-button', 'Reset to defaults');
+  const reset = el('button', 'secondary-button', 'Reset');
   reset.type = 'button';
   reset.addEventListener('click', () => editor.reset());
   const done = el('button', 'button', 'Done');
@@ -232,9 +232,14 @@ export function openControls() {
   function close() {
     editor.destroy();
     window.removeEventListener('keydown', onDialogKey, true);
-    overlay.remove();
-    open = false;
     if (returnTo && returnTo.focus) returnTo.focus();
+    const finish = () => {
+      overlay.remove();
+      open = false;
+    };
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return finish();
+    overlay.classList.add('closing');
+    setTimeout(finish, 180);
   }
 
   function onDialogKey(e) {
