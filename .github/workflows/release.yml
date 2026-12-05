@@ -21,6 +21,15 @@ on:
           - refresh
           - remove-announcements-dry-run
           - remove-announcements
+      bump:
+        description: For the release mode, force the size of the version bump (auto follows the commits)
+        type: choice
+        default: auto
+        options:
+          - auto
+          - major
+          - minor
+          - patch
       above:
         description: For the remove-announcements modes, delete release announcements for versions above this one
         default: 1.17.0
@@ -55,6 +64,7 @@ jobs:
           MODE: ${{ inputs.mode }}
           COUNT: ${{ inputs.count }}
           ABOVE: ${{ inputs.above }}
+          BUMP: ${{ inputs.bump }}
         run: |
           case "$MODE" in
             backfill) node scripts/release.mjs --backfill ;;
@@ -63,7 +73,7 @@ jobs:
             dry-run) node scripts/release.mjs --dry ;;
             remove-announcements-dry-run) node scripts/remove-announcements.mjs --above="$ABOVE" ;;
             remove-announcements) node scripts/remove-announcements.mjs --above="$ABOVE" --yes ;;
-            *) node scripts/release.mjs ;;
+            *) node scripts/release.mjs ${BUMP:+--bump=$BUMP} ;;
           esac
       - name: Publish version
         if: inputs.mode == '' || inputs.mode == 'release'
