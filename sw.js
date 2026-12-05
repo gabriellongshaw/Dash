@@ -1,5 +1,5 @@
 
-const CACHE_VERSION = '68fcc7df5e6a';
+const CACHE_VERSION = '00b7525aedd8';
 const PRECACHE = [
   "announcements/index.html",
   "assets/css/animations.css",
@@ -16,6 +16,7 @@ const PRECACHE = [
   "assets/css/components/player.css",
   "assets/css/components/polls.css",
   "assets/css/components/screens.css",
+  "assets/css/components/settings.css",
   "assets/css/components/shop.css",
   "assets/css/components/view.css",
   "assets/css/fonts.css",
@@ -120,6 +121,7 @@ const PRECACHE = [
   "assets/js/components/runnerback/specs/tiger.js",
   "assets/js/components/runnerback/specs/turtle.js",
   "assets/js/components/runstats.js",
+  "assets/js/components/settings-rows.js",
   "assets/js/components/sound.js",
   "assets/js/components/stage.js",
   "assets/js/components/textures.js",
@@ -145,6 +147,7 @@ const PRECACHE = [
   "assets/js/core/profile.js",
   "assets/js/core/pwa.js",
   "assets/js/core/quests.js",
+  "assets/js/core/scrolltabs.js",
   "assets/js/core/shell.js",
   "assets/js/core/streak.js",
   "assets/js/core/theme.js",
@@ -160,6 +163,7 @@ const PRECACHE = [
   "assets/js/pages/player.js",
   "assets/js/pages/polls.js",
   "assets/js/pages/quests.js",
+  "assets/js/pages/settings.js",
   "assets/js/pages/shop.js",
   "friends/index.html",
   "guide/index.html",
@@ -172,6 +176,7 @@ const PRECACHE = [
   "privacy/index.html",
   "profile/index.html",
   "quests/index.html",
+  "settings/index.html",
   "shell.html",
   "shop/index.html"
 ];
