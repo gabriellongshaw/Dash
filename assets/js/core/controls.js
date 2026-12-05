@@ -9,6 +9,19 @@ export const ACTIONS = [
   { id: 'camera', label: 'Switch view', hint: 'Side view or third person, between runs' }
 ];
 
+export const TOUCH_SCHEMES = {
+  classic: [
+    { key: 'buttons', label: 'Buttons' },
+    { key: 'sides', label: 'Tap sides' }
+  ],
+  third: [
+    { key: 'swipe', label: 'Swipe' },
+    { key: 'buttons', label: 'Buttons' }
+  ]
+};
+
+export const DEFAULT_TOUCH = { classic: 'buttons', third: 'swipe' };
+
 export const KEY_SLOTS = 3;
 export const PAD_SLOTS = 2;
 
@@ -51,6 +64,7 @@ const copy = obj => Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, [
 
 let keys = copy(DEFAULT_KEYS);
 let pad = copy(DEFAULT_PAD);
+let touch = { ...DEFAULT_TOUCH };
 const listeners = new Set();
 let capturing = 0;
 
@@ -67,7 +81,12 @@ function clean(raw) {
       if (Array.isArray(p)) nextPad[id] = Array.from({ length: PAD_SLOTS }, (_, i) => (Number.isInteger(p[i]) && p[i] >= 0 && p[i] < 32 ? p[i] : -1));
     }
   }
-  return { keys: nextKeys, pad: nextPad };
+  const nextTouch = { ...DEFAULT_TOUCH };
+  for (const mode of Object.keys(TOUCH_SCHEMES)) {
+    const v = raw && raw.touch && raw.touch[mode];
+    if (TOUCH_SCHEMES[mode].some(o => o.key === v)) nextTouch[mode] = v;
+  }
+  return { keys: nextKeys, pad: nextPad, touch: nextTouch };
 }
 
 function load() {
@@ -75,12 +94,13 @@ function load() {
     const out = clean(JSON.parse(localStorage.getItem(STORE)));
     keys = out.keys;
     pad = out.pad;
+    touch = out.touch;
   } catch {}
 }
 
 function save() {
   try {
-    localStorage.setItem(STORE, JSON.stringify({ keys, pad }));
+    localStorage.setItem(STORE, JSON.stringify({ keys, pad, touch }));
   } catch {}
   listeners.forEach(fn => fn());
 }
@@ -90,7 +110,15 @@ load();
 export const controls = {
   keys: action => [...keys[action]],
   pad: action => [...pad[action]],
-  all: () => ({ keys: copy(keys), pad: copy(pad) }),
+  all: () => ({ keys: copy(keys), pad: copy(pad), touch: { ...touch } }),
+  touch: mode => touch[mode],
+
+  setTouch(mode, value) {
+    if (!TOUCH_SCHEMES[mode] || !TOUCH_SCHEMES[mode].some(o => o.key === value)) return false;
+    touch[mode] = value;
+    save();
+    return true;
+  },
 
   subscribe(fn) {
     listeners.add(fn);
@@ -125,6 +153,7 @@ export const controls = {
   reset() {
     keys = copy(DEFAULT_KEYS);
     pad = copy(DEFAULT_PAD);
+    touch = { ...DEFAULT_TOUCH };
     save();
   },
 

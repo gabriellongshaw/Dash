@@ -135,19 +135,36 @@
   left: 0;
   right: 0;
   bottom: 0;
-  justify-content: space-between;
+  gap: 12px;
+  justify-content: flex-start;
   align-items: flex-end;
   padding: 0 max(20px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
   pointer-events: none;
   z-index: 10;
 }
 
-body.touch .controls {
+body.touch[data-touch="buttons"] .controls {
   display: flex;
 }
 
-body.touch.mode-third .controls {
+.control-move {
   display: none;
+}
+
+body.mode-third .control-move {
+  display: inline-flex;
+}
+
+#btn-slide {
+  margin-right: auto;
+}
+
+body.mode-third #btn-slide {
+  margin-right: 0;
+}
+
+body.mode-third #btn-right {
+  margin-right: auto;
 }
 
 .control-btn {

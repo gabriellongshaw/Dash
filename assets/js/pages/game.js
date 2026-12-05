@@ -29,10 +29,19 @@ document.addEventListener('DOMContentLoaded', () => {
   const third = getMode() === 'third';
   document.body.classList.toggle('mode-third', third);
   const hintSub = $('start-hint').querySelector('.hint-sub');
+  const mode = third ? 'third' : 'classic';
+  const scheme = () => controls.touch(mode);
+  const applyScheme = () => {
+    document.body.dataset.touch = scheme();
+  };
+  applyScheme();
+  const touchHint = () => {
+    if (third) return scheme() === 'buttons' ? 'Use the buttons to move, jump and slide' : 'Swipe to move, jump or slide \u00b7 tap to jump';
+    return scheme() === 'sides' ? 'Tap right to jump \u00b7 hold left to slide' : 'Tap to jump \u00b7 hold to slide';
+  };
   if (third) {
     const touch = document.createElement('span');
     touch.className = 'touch-only';
-    touch.textContent = 'Swipe to move, jump or slide \u00b7 tap to jump';
     const desktop = document.createElement('span');
     desktop.className = 'desktop-only';
     hintSub.replaceChildren(desktop, touch);
@@ -45,11 +54,15 @@ document.addEventListener('DOMContentLoaded', () => {
     desktop.textContent = third
       ? `${firstKey('left')} ${firstKey('right')} change lane \u00b7 ${jump} \u00b7 ${slide}`
       : `${jump} \u00b7 ${slide} \u00b7 double jump in the air`;
+    hintSub.querySelector('.touch-only').textContent = touchHint();
     const start = $('start-hint').querySelector('.hint-title .desktop-only');
     if (start) start.textContent = `Press ${firstKey('jump')} to start`;
   }
   renderHint();
-  controls.subscribe(renderHint);
+  controls.subscribe(() => {
+    applyScheme();
+    renderHint();
+  });
 
   const scoreEl = $('score');
   const bestEl = $('best');
@@ -291,6 +304,7 @@ document.addEventListener('DOMContentLoaded', () => {
         action();
         return;
       }
+      if (scheme() === 'buttons') return;
       canvas.setPointerCapture(e.pointerId);
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY, at: performance.now(), acted: false, drift: 0, sliding: false });
     });
@@ -331,10 +345,24 @@ document.addEventListener('DOMContentLoaded', () => {
       release(e.pointerId);
     });
   } else {
-    $('game-canvas').addEventListener('pointerdown', e => {
+    const canvas = $('game-canvas');
+    const sliding = new Set();
+    const letGo = e => {
+      if (!sliding.delete(e.pointerId)) return;
+      game.slide(false);
+    };
+    canvas.addEventListener('pointerdown', e => {
       e.preventDefault();
+      if (scheme() === 'sides' && game.state === 'playing' && e.clientX < window.innerWidth / 2) {
+        canvas.setPointerCapture(e.pointerId);
+        sliding.add(e.pointerId);
+        game.slide(true);
+        return;
+      }
       action();
     });
+    canvas.addEventListener('pointerup', letGo);
+    canvas.addEventListener('pointercancel', letGo);
   }
 
   function press(name) {
@@ -386,6 +414,15 @@ document.addEventListener('DOMContentLoaded', () => {
   };
   slideBtn.addEventListener('pointerup', releaseSlide);
   slideBtn.addEventListener('pointercancel', releaseSlide);
+
+  const move = (id, dir) => {
+    $(id).addEventListener('pointerdown', e => {
+      e.preventDefault();
+      if (game.state === 'playing' && game.move) game.move(dir);
+    });
+  };
+  move('btn-left', -1);
+  move('btn-right', 1);
 
   $('btn-jump').addEventListener('pointerdown', e => {
     e.preventDefault();
