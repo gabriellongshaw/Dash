@@ -1,5 +1,6 @@
-import { ACTIONS, KEY_SLOTS, PAD_SLOTS, controls, keyName, padName } from '../core/controls.js';
+import { ACTIONS, KEY_SLOTS, PAD_SLOTS, TOUCH_SCHEMES, controls, keyName, padName } from '../core/controls.js';
 import { audio } from '../core/audio.js';
+import { hideToast, showToast } from './account.js';
 
 const CSS = new URL('../../css/components/controls.css', import.meta.url).href;
 
@@ -46,28 +47,82 @@ function nextPadButton(cancelled) {
   });
 }
 
+const TOUCH_ROWS = [
+  { mode: 'classic', label: 'Side view', hint: 'How to jump and slide on a touchscreen' },
+  { mode: 'third', label: 'Third person', hint: 'How to move, jump and slide on a touchscreen' }
+];
+
+function touchRow({ mode, label, hint }) {
+  const row = el('div', 'controls-row controls-touch-row');
+  const name = el('div', 'controls-name');
+  name.append(el('span', '', label), el('small', '', hint));
+  const options = TOUCH_SCHEMES[mode];
+  const segment = el('div', 'sound-segment controls-segment');
+  segment.setAttribute('role', 'radiogroup');
+  segment.setAttribute('aria-label', `${label} touch controls`);
+  segment.append(el('span', 'sound-pill'));
+  const buttons = options.map(({ key, label: text }) => {
+    const b = el('button', 'sound-segment-btn', text);
+    b.type = 'button';
+    b.dataset.silent = '';
+    b.setAttribute('role', 'radio');
+    b.addEventListener('click', () => {
+      b.blur();
+      if (controls.setTouch(mode, key)) audio.sfx('toggle');
+    });
+    segment.appendChild(b);
+    return { key, b };
+  });
+  const render = () =>
+    buttons.forEach(({ key, b }, i) => {
+      const on = controls.touch(mode) === key;
+      b.setAttribute('aria-checked', String(on));
+      if (on) segment.style.setProperty('--i', i);
+    });
+  render();
+  row.append(name, segment);
+  return { row, render };
+}
+
+
 export function createControlsEditor() {
   ensureStyles();
   const root = el('div', 'controls-editor');
-  const status = el('p', 'controls-status');
-  status.setAttribute('role', 'status');
   const body = el('div', 'controls-body');
-  root.append(status, body);
+  root.append(body);
   let capture = null;
   let dead = false;
 
-  const setStatus = text => {
-    status.textContent = text;
-  };
+  const touchHead = el('h3', 'controls-head', 'Touchscreen');
+  const touchList = el('div', 'controls-list');
+  const touchRows = TOUCH_ROWS.map(touchRow);
+  touchRows.forEach(({ row }) => touchList.appendChild(row));
+  const touchNote = el('p', 'controls-note', 'Tap sides: hold the left half to slide and tap the right half to jump. Swipe moves with swipes. Buttons shows on-screen buttons.');
+  const syncTouch = () => touchRows.forEach(({ render: r }) => r());
+  const unsubscribe = controls.subscribe(syncTouch);
+
+  const inDialog = () => !!document.querySelector('.controls-overlay');
+  const notify = text => showToast(text, { duration: 2600, top: inDialog() });
 
   function endCapture() {
     if (!capture) return;
+    const old = capture;
     capture = null;
     controls.release();
+    hideToast();
+    if (old.stop) old.stop();
+  }
+
+  function claim(id, btn) {
+    if (!capture) return btn;
+    endCapture();
+    render();
+    return body.querySelector(`[data-id="${id}"]`) || btn;
   }
 
   function slotButton(label, text, onActivate) {
-    const b = el('button', 'controls-slot', text || '\u2014');
+    const b = el('button', 'controls-slot');
+    b.append(el('span', 'controls-slot-label', text || '\u2014'));
     b.type = 'button';
     b.dataset.silent = '';
     b.setAttribute('aria-label', label);
@@ -76,7 +131,12 @@ export function createControlsEditor() {
     return b;
   }
 
-  function render() {
+  function listening(btn, text) {
+    btn.classList.add('listening');
+    btn.replaceChildren(el('span', 'controls-slot-label', text));
+  }
+
+  function render(flash) {
     if (dead) return;
     const keep = document.activeElement && root.contains(document.activeElement) ? document.activeElement.dataset.id : null;
     body.replaceChildren();
@@ -114,70 +174,91 @@ export function createControlsEditor() {
       padList.appendChild(row);
     }
     const fixed = el('p', 'controls-note', 'The left stick and D-pad always steer: left and right change lanes, up jumps, down slides. In menus the D-pad moves, A selects and B goes back.');
-    body.append(keyHead, keyList, padHead, padNote, padList, fixed);
+    body.append(keyHead, keyList, padHead, padNote, padList, fixed, touchHead, touchList, touchNote);
+    syncTouch();
     if (keep) {
       const again = body.querySelector(`[data-id="${keep}"]`);
       if (again) again.focus();
     }
+    if (flash) {
+      const bound = body.querySelector(`[data-id="${flash}"]`);
+      if (bound) bound.classList.add('bound');
+    }
   }
 
-  function startKey(action, slot, btn) {
+  const cancelAction = () => ({ label: 'Cancel', onClick: () => cancelCapture() });
+
+  function cancelCapture() {
+    if (!capture) return;
     endCapture();
+    render();
+    notify('Cancelled.');
+  }
+
+  function startKey(action, slot, pressed) {
+    const id = `k:${action}:${slot}`;
+    if (pressed.classList.contains('listening')) return cancelCapture();
+    const btn = claim(id, pressed);
     controls.hold();
     const token = {};
     capture = token;
-    btn.textContent = 'Press a key\u2026';
-    setStatus('Press the new key. Escape cancels, Backspace clears.');
+    listening(btn, 'Press key');
+    showToast('Press the new key. Backspace clears, Escape cancels.', { duration: Infinity, action: cancelAction(), top: inDialog() });
     const onKey = e => {
       e.preventDefault();
       e.stopImmediatePropagation();
-      window.removeEventListener('keydown', onKey, true);
       if (capture !== token) return;
+      if (e.code === 'Escape') return cancelCapture();
       endCapture();
-      if (e.code === 'Escape') {
-        setStatus('Cancelled.');
-      } else if (e.code === 'Backspace' || e.code === 'Delete') {
+      if (e.code === 'Backspace' || e.code === 'Delete') {
         controls.setKey(action, slot, '');
-        setStatus('Cleared.');
+        notify('Cleared.');
       } else if (controls.setKey(action, slot, e.code)) {
         audio.sfx('toggle');
-        setStatus(`${ACTIONS.find(a => a.id === action).label} is now ${keyName(e.code)}.`);
+        notify(`${ACTIONS.find(a => a.id === action).label} is now ${keyName(e.code)}.`);
       } else {
-        setStatus('That key cannot be used. Tab and Enter keep their normal jobs.');
+        notify('That key cannot be used. Tab and Enter keep their normal jobs.');
       }
-      render();
+      render(id);
     };
+    token.stop = () => window.removeEventListener('keydown', onKey, true);
     window.addEventListener('keydown', onKey, true);
   }
 
-  async function startPad(action, slot, btn) {
-    endCapture();
+  async function startPad(action, slot, pressed) {
+    const id = `p:${action}:${slot}`;
+    if (pressed.classList.contains('listening')) return cancelCapture();
+    const btn = claim(id, pressed);
     if (!connectedPad()) {
-      setStatus('Connect a gamepad and press any button on it first.');
+      notify('Connect a gamepad and press any button on it first.');
       return;
     }
     controls.hold();
     const token = {};
     capture = token;
-    btn.textContent = 'Press a button\u2026';
-    setStatus('Press the new gamepad button. Click anywhere to cancel.');
-    const cancel = () => capture !== token;
-    const stop = () => {
-      if (capture === token) endCapture();
-      render();
+    listening(btn, 'Press button');
+    showToast('Press the new gamepad button. Escape cancels.', { duration: Infinity, action: cancelAction(), top: inDialog() });
+    const onKey = e => {
+      if (e.code !== 'Escape') return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      cancelCapture();
     };
-    root.addEventListener('pointerdown', stop, { once: true });
+    token.stop = () => window.removeEventListener('keydown', onKey, true);
+    window.addEventListener('keydown', onKey, true);
+    const cancel = () => capture !== token;
     const n = await nextPadButton(cancel);
-    root.removeEventListener('pointerdown', stop);
     if (cancel()) return;
     endCapture();
     controls.setPad(action, slot, n);
     audio.sfx('toggle');
-    setStatus(`${ACTIONS.find(a => a.id === action).label} is now ${padName(n)}.`);
-    render();
+    notify(`${ACTIONS.find(a => a.id === action).label} is now ${padName(n)}.`);
+    render(id);
   }
 
-  const onPad = () => render();
+  const onPad = () => {
+    if (!capture) render();
+  };
   window.addEventListener('gamepadconnected', onPad);
   window.addEventListener('gamepaddisconnected', onPad);
   render();
@@ -187,15 +268,18 @@ export function createControlsEditor() {
     get capturing() {
       return !!capture;
     },
+    cancel: cancelCapture,
     reset() {
       endCapture();
       controls.reset();
-      setStatus('Controls reset to the defaults.');
+      notify('Controls reset to the defaults.');
       render();
     },
     destroy() {
       dead = true;
+      if (capture && capture.stop) capture.stop();
       endCapture();
+      unsubscribe();
       window.removeEventListener('gamepadconnected', onPad);
       window.removeEventListener('gamepaddisconnected', onPad);
     }

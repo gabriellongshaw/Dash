@@ -6,18 +6,40 @@ import { setSvg, setIconText, safeImageSrc } from '../core/dom.js';
 let toastEl = null;
 let toastTimer = 0;
 
-export function showToast(text) {
+export function showToast(text, { duration = 3800, action = null, top = false } = {}) {
   if (!text) return;
   if (!toastEl) {
     toastEl = document.createElement('div');
     toastEl.className = 'toast';
+    toastEl.setAttribute('role', 'status');
     document.body.appendChild(toastEl);
   }
-  toastEl.textContent = text;
+  const label = document.createElement('span');
+  label.textContent = text;
+  toastEl.replaceChildren(label);
+  toastEl.classList.toggle('has-action', !!action);
+  toastEl.classList.toggle('top', top);
+  if (action) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'toast-action';
+    button.dataset.silent = '';
+    button.textContent = action.label;
+    button.addEventListener('click', () => {
+      hideToast();
+      action.onClick();
+    });
+    toastEl.appendChild(button);
+  }
   void toastEl.offsetWidth;
   toastEl.classList.add('visible');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toastEl.classList.remove('visible'), 3800);
+  if (Number.isFinite(duration)) toastTimer = setTimeout(hideToast, duration);
+}
+
+export function hideToast() {
+  clearTimeout(toastTimer);
+  if (toastEl) toastEl.classList.remove('visible');
 }
 
 function messageFor(e) {

@@ -58,12 +58,9 @@
   padding: 0 16px 0 20px;
 }
 
-.controls-dialog .controls-status {
-  margin: 8px 0 0;
-}
-
 .controls-dialog .controls-body {
   padding: 0 4px 12px 0;
+  scroll-padding-top: 40px;
 }
 
 .controls-dialog .controls-head {
@@ -71,16 +68,19 @@
   top: 0;
   z-index: 1;
   margin: 0;
-  padding: 12px 0 6px;
+  padding: 12px 0 8px;
   background: var(--modal-bg);
 }
 
-.controls-status {
-  min-height: 1.2em;
-  margin: 0;
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--meta-text);
+.controls-dialog .controls-head::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 10px;
+  background: linear-gradient(var(--modal-bg), transparent);
+  pointer-events: none;
 }
 
 .controls-body {
@@ -163,6 +163,36 @@
   transform: scale(0.97);
 }
 
+.controls-slot-label {
+  display: block;
+  white-space: nowrap;
+}
+
+.controls-slot.listening {
+  border-color: var(--accent-fill);
+  color: var(--accent-fill);
+  animation: slotListen 1.3s ease-in-out infinite;
+}
+
+.controls-slot.listening .controls-slot-label {
+  animation: slotLabelIn 0.25s cubic-bezier(0.33, 1, 0.68, 1) backwards;
+}
+
+.controls-slot.bound {
+  border-color: var(--accent-fill);
+  animation: scoreBump 0.4s cubic-bezier(0.33, 1, 0.68, 1);
+}
+
+@keyframes slotListen {
+  0%, 100% { background: var(--card-bg); }
+  50%      { background: color-mix(in srgb, var(--accent-fill) 16%, var(--card-bg)); }
+}
+
+@keyframes slotLabelIn {
+  from { opacity: 0; transform: translateY(6px) scale(0.9); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
 .controls-slot.empty {
   color: var(--meta-text);
 }
@@ -172,7 +202,7 @@
   justify-content: space-between;
   flex-shrink: 0;
   gap: 10px;
-  padding: 14px 20px 20px;
+  padding: 12px 20px 16px;
   border-top: 1px solid var(--border);
 }
 
@@ -183,4 +213,18 @@
   padding-right: 0.9rem;
   white-space: normal;
   line-height: 1.2;
+}
+
+.controls-touch-row .controls-segment {
+  grid-template-columns: repeat(2, minmax(82px, auto));
+  flex-shrink: 0;
+}
+
+.controls-touch-row .sound-pill {
+  width: calc((100% - 4px) / 2);
+}
+
+.controls-touch-row .sound-segment-btn {
+  padding: 7px 12px;
+  white-space: nowrap;
 }
