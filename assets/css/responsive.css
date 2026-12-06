@@ -270,8 +270,14 @@
   .power-card {
     grid-template-columns: auto 1fr;
   }
+  .power-icon {
+    grid-row: span 4;
+    align-self: start;
+  }
   .power-buy {
     grid-column: 1 / -1;
     grid-row: auto;
+    order: 9;
+    margin-top: 6px;
   }
 }
