@@ -147,11 +147,11 @@ body.touch[data-touch="buttons"] .controls {
   display: flex;
 }
 
-.control-move {
+.control-btn.control-move {
   display: none;
 }
 
-body.mode-third .control-move {
+body.mode-third .control-btn.control-move {
   display: inline-flex;
 }
 
@@ -236,12 +236,15 @@ body.mode-third #btn-right {
 }
 
 .power-chip-dot {
-  width: 10px;
-  height: 10px;
+  display: block;
+  width: 24px;
+  height: 24px;
   flex-shrink: 0;
-  border-radius: 50%;
-  background: var(--tint);
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85);
+  margin-left: -4px;
+}
+
+.power-chip-dot svg {
+  display: block;
 }
 
 .power-chip-time {
