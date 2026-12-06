@@ -1,4 +1,5 @@
 import { POWERUPS, POWERUP_IDS } from '../core/powerups.js';
+import { powerBadgeSvg } from '../core/powericons.js';
 
 export function mountPowerHud(box, live) {
   const chips = new Map();
@@ -16,6 +17,7 @@ export function mountPowerHud(box, live) {
     chip.style.setProperty('--tint', def.colour);
     const dot = document.createElement('span');
     dot.className = 'power-chip-dot';
+    dot.innerHTML = powerBadgeSvg(id, 24);
     const name = document.createElement('span');
     name.className = 'power-chip-name';
     const time = document.createElement('span');

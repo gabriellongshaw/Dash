@@ -9,6 +9,7 @@ import { initGraphics } from '../core/graphics.js';
 import { initAudio, audio } from '../core/audio.js';
 import { mountSound } from '../components/sound.js';
 import { mountVersion } from '../components/version.js';
+import { powerBadgeSvg } from '../core/powericons.js';
 import { MAX_LEVEL, POWERUPS, POWERUP_IDS, durationOf, upgradeCost } from '../core/powerups.js';
 import { initGamepadNav } from '../core/controls.js';
 import { scrollTabs } from '../core/scrolltabs.js';
@@ -18,7 +19,6 @@ const $ = id => document.getElementById(id);
 const KINDS = ['skin', 'char', 'hat', 'world'];
 const LISTS = { skin: SKINS, char: CHARACTERS, hat: HATS, world: WORLDS };
 const TABS = [...KINDS, 'power'];
-const GLYPH = { magnet: 'M', shield: 'S', multiplier: 'x2' };
 
 document.addEventListener('DOMContentLoaded', () => {
   detectTouch();
@@ -147,7 +147,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const icon = document.createElement('span');
       icon.className = 'power-icon';
       icon.setAttribute('aria-hidden', 'true');
-      icon.textContent = GLYPH[id];
+      icon.innerHTML = powerBadgeSvg(id, 52);
       const name = document.createElement('span');
       name.className = 'power-name';
       name.textContent = def.name;

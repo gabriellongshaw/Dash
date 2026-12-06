@@ -1,66 +1,27 @@
 import { POWERUPS } from '../core/powerups.js';
 import { FAR, NEAR } from './perspective.js';
 import { clamp } from '../core/utils.js';
+import { drawPowerBadge } from '../core/powericons.js';
 
 export const PICKUP_R = 15;
 export const PICKUP_UP = 42;
 
-function glyph(ctx, id, r) {
-  ctx.save();
-  ctx.strokeStyle = '#ffffff';
-  ctx.fillStyle = '#ffffff';
-  ctx.lineWidth = Math.max(1.5, r * 0.2);
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  if (id === 'magnet') {
-    const w = r * 0.5;
-    ctx.beginPath();
-    ctx.moveTo(-w, r * 0.5);
-    ctx.lineTo(-w, -r * 0.05);
-    ctx.arc(0, -r * 0.05, w, Math.PI, 0);
-    ctx.lineTo(w, r * 0.5);
-    ctx.stroke();
-    ctx.fillRect(-w - ctx.lineWidth / 2, r * 0.22, ctx.lineWidth, r * 0.28);
-    ctx.fillRect(w - ctx.lineWidth / 2, r * 0.22, ctx.lineWidth, r * 0.28);
-  } else if (id === 'shield') {
-    ctx.beginPath();
-    ctx.moveTo(0, -r * 0.62);
-    ctx.lineTo(r * 0.52, -r * 0.4);
-    ctx.quadraticCurveTo(r * 0.52, r * 0.3, 0, r * 0.66);
-    ctx.quadraticCurveTo(-r * 0.52, r * 0.3, -r * 0.52, -r * 0.4);
-    ctx.closePath();
-    ctx.stroke();
-  } else {
-    ctx.font = `800 ${Math.round(r * 1.05)}px ProductSansRegular, system-ui, sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('x2', 0, r * 0.06);
-  }
-  ctx.restore();
-}
-
 export function drawBubble(ctx, id, x, y, r, time, alpha = 1) {
   const colour = POWERUPS[id].colour;
-  const pulse = 1 + Math.sin(time * 5) * 0.06;
+  const pulse = 1 + Math.sin(time * 5) * 0.04;
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(pulse, pulse);
-  ctx.globalAlpha = alpha * 0.22;
-  ctx.fillStyle = colour;
+  const glow = ctx.createRadialGradient(0, 0, r * 0.8, 0, 0, r * 1.9);
+  glow.addColorStop(0, colour);
+  glow.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.globalAlpha = alpha * 0.32;
+  ctx.fillStyle = glow;
   ctx.beginPath();
-  ctx.arc(0, 0, r * 1.55, 0, Math.PI * 2);
+  ctx.arc(0, 0, r * 1.9, 0, Math.PI * 2);
   ctx.fill();
   ctx.globalAlpha = alpha;
-  ctx.fillStyle = colour;
-  ctx.beginPath();
-  ctx.arc(0, 0, r, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.9)';
-  ctx.lineWidth = Math.max(1.5, r * 0.12);
-  ctx.beginPath();
-  ctx.arc(0, 0, r * 0.94, 0, Math.PI * 2);
-  ctx.stroke();
-  glyph(ctx, id, r);
+  drawPowerBadge(ctx, id, r);
   ctx.restore();
 }
 
@@ -74,7 +35,15 @@ export class Pickup {
   }
 
   draw(ctx, p, g, time) {
-    drawBubble(ctx, this.pk, this.x, g - this.up - Math.sin(time * 3 + this.x * 0.01) * 3, this.r, time);
+    const bob = Math.sin(time * 3 + this.x * 0.01) * 3;
+    ctx.save();
+    ctx.globalAlpha = 0.22 - bob * 0.01;
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    ctx.ellipse(this.x, g, this.r * 0.9, this.r * 0.28, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    drawBubble(ctx, this.pk, this.x, g - this.up - bob, this.r, time);
   }
 }
 
