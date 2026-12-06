@@ -1,5 +1,5 @@
 const done = new WeakSet();
-const FADE = 30;
+const HIDDEN = 6;
 const EDGE = 40;
 
 export function scrollTabs(tabs) {
@@ -8,15 +8,26 @@ export function scrollTabs(tabs) {
   tabs.classList.add('tabs-scroll');
   let first = true;
   let shown = null;
+  let wrap = null;
+
+  const wrapUp = () => {
+    const parent = tabs.parentNode;
+    if (wrap || !parent || parent.classList?.contains('tabs-wrap')) return;
+    wrap = document.createElement('div');
+    wrap.className = 'tabs-wrap';
+    const max = getComputedStyle(tabs).maxWidth;
+    if (max && max !== 'none') wrap.style.maxWidth = max;
+    parent.insertBefore(wrap, tabs);
+    wrap.appendChild(tabs);
+    fade();
+  };
 
   const fade = () => {
+    if (!wrap) return;
     const max = tabs.scrollWidth - tabs.clientWidth;
-    const far = max > 6;
-    tabs.classList.toggle('tabs-fade', far);
-    const left = far ? Math.min(FADE, Math.max(0, tabs.scrollLeft)) : 0;
-    const right = far ? Math.min(FADE, Math.max(0, max - tabs.scrollLeft)) : 0;
-    tabs.style.setProperty('--fade-l', `${Math.round(left)}px`);
-    tabs.style.setProperty('--fade-r', `${Math.round(right)}px`);
+    const far = max > HIDDEN;
+    wrap.classList.toggle('fade-l', far && tabs.scrollLeft > HIDDEN / 2);
+    wrap.classList.toggle('fade-r', far && max - tabs.scrollLeft > HIDDEN / 2);
   };
 
   const place = () => {
@@ -53,6 +64,8 @@ export function scrollTabs(tabs) {
   window.addEventListener('resize', update);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(update);
   update();
+  wrapUp();
+  if (!wrap) queueMicrotask(wrapUp);
 }
 
 export function scrollAllTabs(root = document) {

@@ -259,16 +259,13 @@
   border-radius: 999px;
   background: none;
   color: var(--meta-text);
+  color: color-mix(in srgb, var(--text) 58%, var(--secondary-bg));
   font-family: var(--font-family);
   font-size: 0.84rem;
   font-weight: 600;
   cursor: pointer;
   touch-action: manipulation;
-  transition: color 0.25s ease, transform 0.15s ease;
-}
-
-.tab:active {
-  transform: scale(0.95);
+  -webkit-tap-highlight-color: transparent;
 }
 
 .tab.active {
@@ -496,10 +493,43 @@
   display: none;
 }
 
-.tabs.tabs-scroll.tabs-fade {
-  isolation: isolate;
-  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-l, 0px), #000 calc(100% - var(--fade-r, 0px)), transparent 100%);
-  mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-l, 0px), #000 calc(100% - var(--fade-r, 0px)), transparent 100%);
+.tabs-wrap {
+  position: relative;
+  width: 100%;
+  border-radius: 999px;
+}
+
+.tabs-wrap > .tabs {
+  max-width: 100%;
+}
+
+.tabs-wrap::before,
+.tabs-wrap::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 3;
+  width: 40px;
+  border-radius: 999px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.tabs-wrap::before {
+  left: 0;
+  background: linear-gradient(to right, var(--secondary-bg) 35%, transparent);
+}
+
+.tabs-wrap::after {
+  right: 0;
+  background: linear-gradient(to left, var(--secondary-bg) 35%, transparent);
+}
+
+.tabs-wrap.fade-l::before,
+.tabs-wrap.fade-r::after {
+  opacity: 1;
 }
 
 .tabs.tabs-scroll {
@@ -514,7 +544,7 @@
 }
 
 .tabs.tabs-scroll .tab-pill {
-  z-index: -1;
+  z-index: 0;
   will-change: auto;
   left: 0;
   width: var(--pill-w, 0);
