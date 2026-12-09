@@ -1,5 +1,4 @@
-
-const CACHE_VERSION = '11723c4833a3';
+const CACHE_VERSION = '693f9974be16';
 const PRECACHE = [
   "announcements/index.html",
   "assets/css/animations.css",
@@ -20,6 +19,7 @@ const PRECACHE = [
   "assets/css/components/shop.css",
   "assets/css/components/view.css",
   "assets/css/fonts.css",
+  "assets/css/game.css",
   "assets/css/main.css",
   "assets/css/responsive.css",
   "assets/css/variables.css",
@@ -77,6 +77,7 @@ const PRECACHE = [
   "assets/js/components/hats/spec.js",
   "assets/js/components/lanes.js",
   "assets/js/components/listtools.js",
+  "assets/js/components/look.js",
   "assets/js/components/modepreview.js",
   "assets/js/components/obstacles.js",
   "assets/js/components/particles.js",
@@ -132,6 +133,7 @@ const PRECACHE = [
   "assets/js/core/achievements.js",
   "assets/js/core/ads.js",
   "assets/js/core/audio.js",
+  "assets/js/core/cloud.js",
   "assets/js/core/controls.js",
   "assets/js/core/cosmetics.js",
   "assets/js/core/difficulty.js",
@@ -155,6 +157,9 @@ const PRECACHE = [
   "assets/js/core/transition.js",
   "assets/js/core/utils.js",
   "assets/js/core/worlds.js",
+  "assets/js/game/config.js",
+  "assets/js/game/controls.js",
+  "assets/js/game/sfx.js",
   "assets/js/pages/announcements.js",
   "assets/js/pages/friends.js",
   "assets/js/pages/game.js",

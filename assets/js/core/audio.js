@@ -1,7 +1,9 @@
+import { GAME } from '../game/config.js';
+import { MIN_GAP, createEffects } from '../game/sfx.js';
 import { STEP_SECONDS, TOTAL_STEPS, createInstruments, scheduleStep } from './music.js';
 
-const KEY = 'dash:sound';
-const CLOCK_KEY = 'dash:music-clock';
+const KEY = `${GAME.id}:sound`;
+const CLOCK_KEY = `${GAME.id}:music-clock`;
 const LOOKAHEAD = 0.18;
 const TICK_MS = 30;
 
@@ -34,7 +36,7 @@ function loadSettings() {
 
 function findHost() {
   try {
-    if (window.parent !== window && window.parent.__dashAudio) return window.parent.__dashAudio;
+    if (window.parent !== window && window.parent.__gameAudio) return window.parent.__gameAudio;
   } catch {}
   return null;
 }
@@ -215,28 +217,11 @@ function run(notes, { gap, dur, vol, type = 'square' }) {
   notes.forEach((name, i) => blip(sfxBus, { type, from: NOTES[name], dur, vol, t: t + i * gap }));
 }
 
-const EFFECTS = {
-  jump: () => blip(sfxBus, { from: 280, to: 640, dur: 0.14, vol: 0.2 }),
-  double: () => {
-    blip(sfxBus, { from: 420, to: 900, dur: 0.12, vol: 0.18 });
-    blip(sfxBus, { from: 640, to: 1300, dur: 0.14, vol: 0.14, t: ctx.currentTime + 0.07 });
-  },
-  slide: () => swoosh(sfxBus, { from: 2400, to: 500, dur: 0.22, vol: 0.28 }),
-  lane: () => swoosh(sfxBus, { from: 1500, to: 800, dur: 0.1, vol: 0.14 }),
-  coin: () => {
-    blip(sfxBus, { from: 988, dur: 0.07, vol: 0.14 });
-    blip(sfxBus, { from: 1319, dur: 0.18, vol: 0.14, t: ctx.currentTime + 0.06 });
-  },
+const COMMON_EFFECTS = {
   hit: () => {
     swoosh(sfxBus, { from: 1800, to: 120, dur: 0.45, vol: 0.5, q: 0.7 });
     blip(sfxBus, { type: 'sawtooth', from: 260, to: 45, dur: 0.45, vol: 0.28 });
   },
-  power: () => run(['G5', 'C6', 'E6', 'G6'], { type: 'triangle', gap: 0.05, dur: 0.14, vol: 0.14 }),
-  shield: () => {
-    swoosh(sfxBus, { from: 900, to: 2400, dur: 0.16, vol: 0.3 });
-    blip(sfxBus, { type: 'triangle', from: 1568, to: 784, dur: 0.3, vol: 0.2, t: ctx.currentTime + 0.05 });
-  },
-  expire: () => blip(sfxBus, { type: 'triangle', from: 880, to: 520, dur: 0.18, vol: 0.12 }),
   best: () => run(['C5', 'E5', 'G5', 'C6', 'E6'], { gap: 0.085, dur: 0.18, vol: 0.14 }),
   click: () => blip(sfxBus, { type: 'triangle', from: 700, to: 520, dur: 0.05, vol: 0.18 }),
   toggle: () => blip(sfxBus, { type: 'triangle', from: 520, to: 780, dur: 0.08, vol: 0.18 }),
@@ -248,7 +233,12 @@ const EFFECTS = {
   error: () => blip(sfxBus, { type: 'sawtooth', from: 180, to: 110, dur: 0.22, vol: 0.16 })
 };
 
-const MIN_GAP = { coin: 0.04, click: 0.03, jump: 0.05, double: 0.05, expire: 0.2 };
+const EFFECTS = {
+  ...COMMON_EFFECTS,
+  ...createEffects({ blip, swoosh, run, bus: () => sfxBus, now: () => ctx.currentTime })
+};
+
+const GAP = { click: 0.03, ...MIN_GAP };
 
 const local = {
   get settings() {
@@ -281,7 +271,7 @@ const local = {
       return;
     }
     const now = c.currentTime;
-    if (now - (lastPlayed[name] || 0) < (MIN_GAP[name] || 0)) return;
+    if (now - (lastPlayed[name] || 0) < (GAP[name] || 0)) return;
     lastPlayed[name] = now;
     EFFECTS[name]();
   },

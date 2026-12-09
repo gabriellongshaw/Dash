@@ -1,4 +1,5 @@
 import { ACTIONS, KEY_SLOTS, PAD_SLOTS, TOUCH_SCHEMES, controls, keyName, padName } from '../core/controls.js';
+import { PAD_NOTE, TOUCH_NOTE, TOUCH_ROWS } from '../game/controls.js';
 import { audio } from '../core/audio.js';
 import { hideToast, showToast } from './account.js';
 
@@ -47,11 +48,6 @@ function nextPadButton(cancelled) {
   });
 }
 
-const TOUCH_ROWS = [
-  { mode: 'classic', label: 'Side view', hint: 'How to jump and slide on a touchscreen' },
-  { mode: 'third', label: 'Third person', hint: 'How to move, jump and slide on a touchscreen' }
-];
-
 function touchRow({ mode, label, hint }) {
   const row = el('div', 'controls-row controls-touch-row');
   const name = el('div', 'controls-name');
@@ -84,7 +80,6 @@ function touchRow({ mode, label, hint }) {
   return { row, render };
 }
 
-
 export function createControlsEditor() {
   ensureStyles();
   const root = el('div', 'controls-editor');
@@ -97,7 +92,7 @@ export function createControlsEditor() {
   const touchList = el('div', 'controls-list');
   const touchRows = TOUCH_ROWS.map(touchRow);
   touchRows.forEach(({ row }) => touchList.appendChild(row));
-  const touchNote = el('p', 'controls-note', 'Tap sides: hold the left half to slide and tap the right half to jump. Swipe moves with swipes. Buttons shows on-screen buttons.');
+  const touchNote = el('p', 'controls-note', TOUCH_NOTE);
   const syncTouch = () => touchRows.forEach(({ render: r }) => r());
   const unsubscribe = controls.subscribe(syncTouch);
 
@@ -173,9 +168,10 @@ export function createControlsEditor() {
       row.append(name, slots);
       padList.appendChild(row);
     }
-    const fixed = el('p', 'controls-note', 'The left stick and D-pad always steer: left and right change lanes, up jumps, down slides. In menus the D-pad moves, A selects and B goes back.');
-    body.append(keyHead, keyList, padHead, padNote, padList, fixed, touchHead, touchList, touchNote);
-    syncTouch();
+    const fixed = el('p', 'controls-note', PAD_NOTE);
+    body.append(keyHead, keyList, padHead, padNote, padList, fixed);
+    if (TOUCH_ROWS.length) body.append(touchHead, touchList, touchNote);
+    if (TOUCH_ROWS.length) syncTouch();
     if (keep) {
       const again = body.querySelector(`[data-id="${keep}"]`);
       if (again) again.focus();
@@ -289,7 +285,7 @@ export function createControlsEditor() {
 export function openControls() {
   if (open) return;
   open = true;
-  document.dispatchEvent(new CustomEvent('dash:controls-open'));
+  document.dispatchEvent(new CustomEvent('game:controls-open'));
   const returnTo = document.activeElement;
 
   const overlay = el('div', 'controls-overlay');

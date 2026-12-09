@@ -1,5 +1,7 @@
-const KEY = 'dash:graphics';
-const VERDICT_KEY = 'dash:graphics-verdict';
+import { GAME } from '../game/config.js';
+
+const KEY = `${GAME.id}:graphics`;
+const VERDICT_KEY = `${GAME.id}:graphics-verdict`;
 const MODES = ['auto', 'on', 'off'];
 const LEVELS = ['full', 'lite', 'off'];
 const LAYERS = {
@@ -64,7 +66,7 @@ let timer = 0;
 let backoff = 0;
 let lastTest = 0;
 
-remove('dash:graphics-auto');
+remove(`${GAME.id}:graphics-auto`);
 
 function constrained() {
   const connection = navigator.connection;

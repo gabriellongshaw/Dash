@@ -1,10 +1,11 @@
+import { GAME } from '../game/config.js';
 import { loadFirebase } from './firebase.js';
 import { FIRST_WEEK } from './quests.js';
 
-const ALL_TIME = 'dashBoard';
-const WEEKS = 'dashWeeks';
-const ALL_TIME_THIRD = 'dashBoardThird';
-const WEEKS_THIRD = 'dashWeeksThird';
+const ALL_TIME = `${GAME.id}Board`;
+const WEEKS = `${GAME.id}Weeks`;
+const ALL_TIME_THIRD = `${GAME.id}BoardThird`;
+const WEEKS_THIRD = `${GAME.id}WeeksThird`;
 const PAGE = 25;
 
 const PHOTO_DATA = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/;

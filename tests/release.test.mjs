@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseCommit, bumpFor, newest, forcedBump, nextVersion, headline, playerNotes, playerTitle, notesFor } from '../scripts/release-lib.mjs';
+import { parseCommit, bumpFor, newest, forcedBump, nextVersion, headline as headlineFor, playerNotes, playerTitle as playerTitleFor, notesFor } from '../scripts/platform/release-lib.mjs';
+
+const headline = (version, list, fallback) => headlineFor(version, list, fallback, 'Dash');
+const playerTitle = (version, list, written, curated) => playerTitleFor(version, list, written, curated, 'Dash');
 
 const commits = subjects => subjects.map((subject, i) => parseCommit(`a${i}`.padEnd(40, '0'), subject));
 
@@ -114,4 +117,10 @@ test('announcement titles are plain, using written or curated titles when presen
   assert.equal(playerTitle('v1.23.0', commits(['fix: thing'])), 'Dash 1.23.0: Fixes and improvements');
   assert.equal(playerTitle('v1.23.0', list, { title: 'better tabs' }), 'Dash 1.23.0: Better tabs');
   assert.equal(playerTitle('v1.23.0', list, null, 'polls'), 'Dash 1.23.0: Polls');
+});
+
+test('another product name only changes the prefix', () => {
+  const list = commits(['feat: add pillars']);
+  assert.equal(headlineFor('v0.5.0', list, undefined, 'Flit'), 'Flit 0.5.0: Pillars');
+  assert.equal(playerTitleFor('v0.5.0', list, null, '', 'Flit'), 'Flit 0.5.0: New features');
 });

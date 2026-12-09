@@ -1,47 +1,12 @@
-const STORE = 'dash:controls';
+import { GAME } from '../game/config.js';
+import { ACTIONS, DEFAULT_KEYS, DEFAULT_PAD, DEFAULT_TOUCH, TOUCH_SCHEMES, stickActions } from '../game/controls.js';
 
-export const ACTIONS = [
-  { id: 'jump', label: 'Jump', hint: 'Jump, and double jump in the air' },
-  { id: 'slide', label: 'Slide', hint: 'Hold to slide under things' },
-  { id: 'left', label: 'Move left', hint: 'Third person only' },
-  { id: 'right', label: 'Move right', hint: 'Third person only' },
-  { id: 'pause', label: 'Pause', hint: 'Pause or resume' },
-  { id: 'camera', label: 'Switch view', hint: 'Side view or third person, between runs' }
-];
+export { ACTIONS, DEFAULT_KEYS, DEFAULT_PAD, DEFAULT_TOUCH, TOUCH_SCHEMES };
 
-export const TOUCH_SCHEMES = {
-  classic: [
-    { key: 'buttons', label: 'Buttons' },
-    { key: 'sides', label: 'Tap sides' }
-  ],
-  third: [
-    { key: 'swipe', label: 'Swipe' },
-    { key: 'buttons', label: 'Buttons' }
-  ]
-};
-
-export const DEFAULT_TOUCH = { classic: 'buttons', third: 'swipe' };
+const STORE = `${GAME.id}:controls`;
 
 export const KEY_SLOTS = 3;
 export const PAD_SLOTS = 2;
-
-export const DEFAULT_KEYS = {
-  jump: ['Space', 'ArrowUp', 'KeyW'],
-  slide: ['ArrowDown', 'KeyS', ''],
-  left: ['ArrowLeft', 'KeyA', ''],
-  right: ['ArrowRight', 'KeyD', ''],
-  pause: ['KeyP', 'Escape', ''],
-  camera: ['KeyC', '', '']
-};
-
-export const DEFAULT_PAD = {
-  jump: [0, 12],
-  slide: [1, 13],
-  left: [14, -1],
-  right: [15, -1],
-  pause: [9, -1],
-  camera: [3, -1]
-};
 
 const PAD_NAMES = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Back', 'Start', 'Left stick', 'Right stick', 'D-pad up', 'D-pad down', 'D-pad left', 'D-pad right', 'Home'];
 
@@ -167,20 +132,6 @@ export const controls = {
     capturing = Math.max(0, capturing - 1);
   }
 };
-
-const DEADZONE = 0.55;
-
-function stickActions(p) {
-  const out = [];
-  const x = p.axes[0] || 0;
-  const y = p.axes[1] || 0;
-  if (Math.abs(x) > Math.abs(y)) {
-    if (x < -DEADZONE) out.push('left');
-    else if (x > DEADZONE) out.push('right');
-  } else if (y < -DEADZONE) out.push('jump');
-  else if (y > DEADZONE) out.push('slide');
-  return out;
-}
 
 export function padActions() {
   const down = new Set();

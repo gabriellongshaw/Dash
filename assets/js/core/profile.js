@@ -1,3 +1,4 @@
+import { GAME } from '../game/config.js';
 import { loadFirebase } from './firebase.js';
 import { holdPage, swapPage } from './motion.js';
 import { cleanPrivacy, defaultPrivacy } from './privacy.js';
@@ -18,10 +19,10 @@ import {
 } from './quests.js';
 
 const PHOTO_MODES = ['google', 'custom', 'none'];
-const KEY = 'dash:profile';
-const LEGACY_BEST = 'dash:best';
-const COLLECTION = 'dashProfiles';
-const API_URL = 'https://dash-gamma-cyan.vercel.app/api/game';
+const KEY = `${GAME.id}:profile`;
+const LEGACY_BEST = `${GAME.id}:best`;
+const COLLECTION = `${GAME.id}Profiles`;
+const API_URL = GAME.apiUrl;
 
 const listeners = new Set();
 const unlockListeners = new Set();
@@ -356,7 +357,7 @@ export const profile = {
   async signIn() {
     if (!cloud) {
       const err = new Error('not ready');
-      err.code = 'dash/not-ready';
+      err.code = 'game/not-ready';
       throw err;
     }
     const { authMod, auth } = cloud;
@@ -377,7 +378,7 @@ export const profile = {
       if (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment') {
         if (window.top !== window.self) {
           try {
-            sessionStorage.setItem('dash:bare', '1');
+            sessionStorage.setItem(`${GAME.id}:bare`, '1');
             window.top.location.replace(window.location.href);
           } catch {}
           return;
@@ -425,7 +426,7 @@ export const profile = {
     runPromise = call('startRun')
       .then(out => out.runId)
       .catch(e => {
-        console.warn(`[dash] could not start a tracked run: ${(e && (e.code || e.message)) || 'unknown'}`);
+        console.warn(`[${GAME.id}] could not start a tracked run: ${(e && (e.code || e.message)) || 'unknown'}`);
         return null;
       });
   },
@@ -497,7 +498,7 @@ export const profile = {
       .then(out => {
         const repeat = out.rejected === 'replay' && out.retried;
         const rejected = repeat ? null : out.rejected;
-        if (rejected) console.warn(`[dash] run not saved: rejected (${rejected})`);
+        if (rejected) console.warn(`[${GAME.id}] run not saved: rejected (${rejected})`);
         if (state.uid === uid) applyServer(out.profile);
         if (Array.isArray(out.unlocked) && out.unlocked.length) announceUnlocks(out.unlocked);
         finish(rejected ? { status: 'rejected', reason: rejected } : { status: anon ? 'guest' : 'saved' });
@@ -505,7 +506,7 @@ export const profile = {
       })
       .catch(e => {
         const code = (e && (e.code || e.message)) || 'unknown';
-        console.warn(`[dash] run not saved: ${code}`);
+        console.warn(`[${GAME.id}] run not saved: ${code}`);
         finish({ status: 'failed', reason: code });
         refresh();
         return null;

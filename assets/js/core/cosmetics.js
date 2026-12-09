@@ -182,6 +182,13 @@ const PRICE_SCALE = 2.5;
 
 export const ITEMS = [...SKINS, ...CHARACTERS, ...HATS, ...WORLDS];
 
+export const GIFT_GROUPS = [
+  ['Colours', SKINS],
+  ['Characters', CHARACTERS],
+  ['Hats', HATS],
+  ['Worlds', WORLDS]
+];
+
 for (const item of ITEMS) item.price = Math.round((item.price * PRICE_SCALE) / 5) * 5;
 
 export const findItem = id => ITEMS.find(item => item.id === id) || null;

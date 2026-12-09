@@ -1,22 +1,21 @@
-import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
-import { cert, getApps, initializeApp } from 'firebase-admin/app';
-import { getAuth } from 'firebase-admin/auth';
-import { FieldValue, getFirestore } from 'firebase-admin/firestore';
+import { FieldValue } from 'firebase-admin/firestore';
+import { GAME } from '../assets/js/game/config.js';
 import { findItem } from '../assets/js/core/cosmetics.js';
 import { distanceAt } from '../assets/js/core/difficulty.js';
 import { cleanPrivacy, defaultPrivacy } from '../assets/js/core/privacy.js';
 import { createSocial, pickPhoto, profileFixups } from '../server/social.js';
 import { createAnnouncements } from '../server/announcements.js';
-import { createPolls, isAdmin } from '../server/polls.js';
+import { createPolls } from '../server/polls.js';
+import { CLOUD } from '../assets/js/core/cloud.js';
+import { createPeople, IDENTITY } from '../server/people.js';
+import { Fail, PHOTO_MODES, cleanPhoto, createDispatcher, createHandler, createRunTokens, shortName, whole } from '../server/runtime.js';
 import { MAX_MULT, POWERUP_IDS, cleanLevels, durationOf, emptyLevels, pickupCap, upgradeCost } from '../assets/js/core/powerups.js';
 import { applyLife, cleanLife, cleanUnlocked, emptyLife, findAchievement, newlyUnlocked } from '../assets/js/core/achievements.js';
 import { claimStreak, cleanStreak, emptyStreak } from '../assets/js/core/streak.js';
 import { allQuests, applyRun, cleanQuests, freshQuests, isClaimed, markClaimed, progressOf, rollQuests, weekBoardScore } from '../assets/js/core/quests.js';
 
-const ORIGINS = ['https://gabriellongshaw.co.uk', 'https://www.gabriellongshaw.co.uk'];
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || '';
 const RELEASE_SECRET = process.env.RELEASE_SECRET || '';
-const LOCAL = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 
 const PX_PER_METER = 30;
 const LEAD_SECONDS = 4;
@@ -31,21 +30,9 @@ const ACTIONS_BASE = 6;
 const ACTIONS_PER_SECOND = 6;
 const MAGNET_COIN_SLACK = 1.35;
 
-const PHOTO_MODES = ['google', 'custom', 'none'];
-
 const ANON_ACTIONS = new Set(['syncProfile', 'startRun', 'submitRun', 'doubleCoins', 'claimQuest', 'buyItem', 'upgradePowerup', 'claimLogin', 'viewProfile', 'listPosts', 'listReplies', 'listAnnouncements']);
 
 const DEFAULT_OWNED = ['skin:emerald', 'hat:none', 'char:bot', 'world:skyline'];
-
-class Fail extends Error {
-  constructor(status, code) {
-    super(code);
-    this.status = status;
-    this.code = code;
-  }
-}
-
-const whole = v => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
 
 const cleanWeekThird = v => ({
   week: v && typeof v.week === 'string' && /^\d{4}-W\d{2}$/.test(v.week) ? v.week : '',
@@ -140,119 +127,21 @@ const view = p => ({
   privacy: p.privacy
 });
 
-const cleanPhoto = v => {
-  try {
-    return typeof v === 'string' && new URL(v).protocol === 'https:' ? v : null;
-  } catch {
-    return null;
-  }
-};
-
-export function maxMeters(seconds) {
-  return Math.floor(distanceAt(seconds) / PX_PER_METER);
-}
-
-const EXTRA_FIELDS = ['bonus', 'noJump', 'noSlide', 'droneSlides', 'lanes', 'airCoins', 'shieldSaves'];
-
-export function cleanRun(data) {
-  const src = data && typeof data === 'object' ? data : {};
-  const read = v => (Number.isFinite(v) && v >= 0 ? Math.floor(v) : null);
-  const run = {
-    meters: read(src.meters),
-    coins: read(src.coins),
-    jumps: read(src.jumps),
-    doubles: read(src.doubles),
-    slides: read(src.slides),
-    dodged: read(src.dodged)
-  };
-  if (Object.values(run).some(v => v === null)) return null;
-  for (const key of EXTRA_FIELDS) {
-    const value = src[key] === undefined ? 0 : read(src[key]);
-    if (value === null) return null;
-    run[key] = value;
-  }
-  const picked = src.picked && typeof src.picked === 'object' ? src.picked : {};
-  run.picked = {};
-  for (const id of POWERUP_IDS) {
-    const value = picked[id] === undefined ? 0 : read(picked[id]);
-    if (value === null) return null;
-    run.picked[id] = value;
-  }
-  run.pickups = POWERUP_IDS.reduce((sum, id) => sum + run.picked[id], 0);
-  const mult = src.maxMult === undefined ? 1 : read(src.maxMult);
-  if (mult === null) return null;
-  run.maxMult = Math.max(1, mult);
-  run.mode = MODES.includes(src.mode) ? src.mode : 'side';
-  return run;
-}
-
-export const runScore = run => run.meters + run.coins * 5 + run.bonus;
-
-export function checkRun(run, elapsed, levels = emptyLevels()) {
-  if (elapsed < MIN_RUN_SECONDS) return 'too-short';
-  if (elapsed > MAX_RUN_SECONDS) return 'too-long';
-  const seconds = elapsed + LEAD_SECONDS;
-  if (run.meters > Math.floor(maxMeters(seconds) * SPEED_SLACK) + 1) return 'distance';
-  const coinCap = (COINS_BASE + run.meters * COINS_PER_METER) * (run.picked.magnet > 0 ? MAGNET_COIN_SLACK : 1);
-  if (run.coins > coinCap) return 'coins';
-  if (run.dodged > DODGED_BASE + run.meters * DODGED_PER_METER) return 'dodged';
-  const actions = ACTIONS_BASE + seconds * ACTIONS_PER_SECOND;
-  if (run.jumps > actions || run.slides > actions) return 'actions';
-  if (run.doubles > run.jumps) return 'doubles';
-  const powerups = checkPowerups(run, seconds, levels);
-  if (powerups) return powerups;
-  if (run.noJump > run.meters || run.noSlide > run.meters) return 'streaks';
-  if (run.droneSlides > run.dodged || run.airCoins > run.coins) return 'counts';
-  if (run.lanes > actions || (run.mode !== 'third' && run.lanes > 0)) return 'lanes';
-  return null;
-}
-
-function checkPowerups(run, seconds, levels) {
-  if (run.pickups > pickupCap(run.meters)) return 'pickups';
-  if (run.shieldSaves > run.picked.shield) return 'shield';
-  const boosts = run.picked.multiplier;
-  if (run.maxMult > 1 && (!boosts || run.maxMult > Math.min(MAX_MULT, 1 + boosts))) return 'multiplier';
-  if (run.bonus > 0) {
-    if (!boosts) return 'bonus';
-    const live = Math.min(1, (boosts * durationOf('multiplier', levels.multiplier)) / seconds);
-    const allowed = Math.floor((run.meters + run.coins * 5) * (Math.max(2, run.maxMult) - 1) * live * 1.05) + 1;
-    if (run.bonus > allowed) return 'bonus';
-  }
-  return null;
-}
-
-const shortName = full => {
-  const parts = typeof full === 'string' ? full.replace(/[\u0000-\u001f\u007f]/g, '').trim().split(/\s+/).filter(Boolean) : [];
-  if (!parts.length) return 'Player';
-  const first = parts[0].slice(0, 16);
-  return parts.length === 1 ? first : `${first} ${[...parts[parts.length - 1]][0].toUpperCase()}.`;
-};
-
 export function createApi({ db, verify, secret, now = () => Date.now(), adminEmail = ADMIN_EMAIL, releaseSecret = RELEASE_SECRET }) {
-  const profileRef = uid => db.doc(`dashProfiles/${uid}`);
-  const allTimeRef = uid => db.doc(`dashBoard/${uid}`);
-  const weekRef = (week, uid) => db.doc(`dashWeeks/${week}/entries/${uid}`);
-  const allTimeThirdRef = uid => db.doc(`dashBoardThird/${uid}`);
-  const weekThirdRef = (week, uid) => db.doc(`dashWeeksThird/${week}/entries/${uid}`);
+  const people = createPeople({ db, game: GAME });
+  const profileRef = people.profileRef;
+  const allTimeRef = uid => db.doc(`${GAME.id}Board/${uid}`);
+  const weekRef = (week, uid) => db.doc(`${GAME.id}Weeks/${week}/entries/${uid}`);
+  const allTimeThirdRef = uid => db.doc(`${GAME.id}BoardThird/${uid}`);
+  const weekThirdRef = (week, uid) => db.doc(`${GAME.id}WeeksThird/${week}/entries/${uid}`);
   const entry = (name, score, photo) => ({ name: shortName(name), score, photo, updatedAt: FieldValue.serverTimestamp() });
   const boardPhoto = (user, profile) => (profile.privacy.photo === 'public' ? pickPhoto({ photoMode: profile.photoMode, photoData: profile.photoData, photo: cleanPhoto(user.photo) }) : null);
 
-  const sign = (uid, started) => createHmac('sha256', secret()).update(`${uid}.${started}`).digest('hex');
-
-  function readToken(uid, token) {
-    const parts = typeof token === 'string' ? token.split('.') : [];
-    if (parts.length !== 3 || parts[0] !== uid) return null;
-    const started = Number(parts[1]);
-    if (!Number.isSafeInteger(started) || started > now() + 1000) return null;
-    const want = Buffer.from(sign(uid, started));
-    const got = Buffer.from(parts[2]);
-    if (want.length !== got.length || !timingSafeEqual(want, got)) return null;
-    return started;
-  }
+  const tokens = createRunTokens({ secret, now });
 
   async function load(tx, uid) {
-    const snap = await tx.get(profileRef(uid));
-    if (!snap.exists) throw new Fail(409, 'no-profile');
+    const snap = await people.read(tx, uid);
+    if (!snap.hasProfile) throw new Fail(409, 'no-profile');
     return sanitize(snap.data());
   }
 
@@ -283,7 +172,7 @@ export function createApi({ db, verify, secret, now = () => Date.now(), adminEma
     };
   }
 
-  const social = createSocial({ db, profileRef, load, sanitize, view, Fail, publish, now });
+  const social = createSocial({ db, game: GAME, people, load, sanitize, view, Fail, publish, now });
 
   const republish = run => async (user, body) => {
     const out = await run(user, body);
@@ -292,8 +181,8 @@ export function createApi({ db, verify, secret, now = () => Date.now(), adminEma
     return out;
   };
 
-  const polls = createPolls({ db, load, Fail, now });
-  const { publishRelease, removeReleases, ...announcements } = createAnnouncements({ db, Fail, now });
+  const polls = createPolls({ db, game: GAME, people, load, Fail, now });
+  const { publishRelease, removeReleases, ...announcements } = createAnnouncements({ db, game: GAME, Fail, now });
 
   const actions = {
     ...social,
@@ -304,25 +193,24 @@ export function createApi({ db, verify, secret, now = () => Date.now(), adminEma
 
     async syncProfile(user) {
       const profile = await db.runTransaction(async tx => {
-        const ref = profileRef(user.uid);
-        const snap = await tx.get(ref);
+        const snap = await people.read(tx, user.uid);
         const raw = snap.exists ? snap.data() : null;
         const current = sanitize(raw);
         const photo = cleanPhoto(user.photo);
         const fix = profileFixups(raw, photo);
         if (raw && raw.imported === true) {
           if (raw.legacyTrusted === true) {
-            if (Object.keys(fix).length) tx.update(ref, fix);
+            if (Object.keys(fix).length) people.write(tx, user.uid, fix, { create: !snap.hasProfile });
             return current;
           }
           const vBest = Math.max(current.vBest, current.best);
-          tx.update(ref, { vBest, legacyTrusted: true, ...fix, updatedAt: FieldValue.serverTimestamp() });
+          people.write(tx, user.uid, { vBest, legacyTrusted: true, ...fix, updatedAt: FieldValue.serverTimestamp() });
           return { ...current, vBest };
         }
         const next = { ...current, vBest: raw ? Math.max(current.vBest, current.best) : current.vBest };
         const data = { ...next, imported: true, legacyTrusted: true, name: shortName(user.name), photo, ...fix, updatedAt: FieldValue.serverTimestamp() };
-        if (snap.exists) tx.update(ref, data);
-        else tx.set(ref, data);
+        if (snap.exists && !snap.hasProfile) for (const key of IDENTITY) delete data[key];
+        people.write(tx, user.uid, data, { create: !snap.hasProfile });
         return next;
       });
       await publish(user, profile);
@@ -331,12 +219,12 @@ export function createApi({ db, verify, secret, now = () => Date.now(), adminEma
 
     async startRun(user) {
       const started = now();
-      return { runId: `${user.uid}.${started}.${sign(user.uid, started)}` };
+      return { runId: tokens.issue(user.uid, started) };
     },
 
     async submitRun(user, body) {
       const run = cleanRun(body);
-      const started = readToken(user.uid, body.runId);
+      const started = tokens.read(user.uid, body.runId);
       if (!run || !started) throw new Fail(400, 'run');
       let unlocked = [];
       const out = await db.runTransaction(async tx => {
@@ -391,7 +279,7 @@ export function createApi({ db, verify, secret, now = () => Date.now(), adminEma
     },
 
     async doubleCoins(user, body) {
-      const started = readToken(user.uid, body.runId);
+      const started = tokens.read(user.uid, body.runId);
       if (!started) throw new Fail(400, 'run');
       return db.runTransaction(async tx => {
         const profile = await load(tx, user.uid);
@@ -480,69 +368,7 @@ export function createApi({ db, verify, secret, now = () => Date.now(), adminEma
     }
   };
 
-  const digest = value => createHash('sha256').update(String(value)).digest();
-  const releaseAllowed = token => !!releaseSecret && !!token && timingSafeEqual(digest(token), digest(releaseSecret));
-
-  return async function handle(token, body) {
-    if (body && (body.action === 'publishRelease' || body.action === 'removeReleases')) {
-      if (!releaseAllowed(token)) throw new Fail(403, 'secret');
-      return body.action === 'publishRelease' ? publishRelease(body) : removeReleases(body);
-    }
-    const user = await verify(token);
-    if (!user) throw new Fail(401, 'auth');
-    const run = body && typeof body.action === 'string' ? actions[body.action] : null;
-    if (!run) throw new Fail(400, 'action');
-    if (user.anon && !ANON_ACTIONS.has(body.action)) throw new Fail(403, 'signin');
-    return run({ ...user, admin: isAdmin(user, adminEmail) }, body);
-  };
+  return createDispatcher({ actions, anonActions: ANON_ACTIONS, verify, adminEmail, releaseSecret, releases: { publishRelease, removeReleases } });
 }
 
-let handle = null;
-let account = null;
-
-function setup() {
-  if (handle) return handle;
-  account = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT || '{}');
-  if (!getApps().length) initializeApp({ credential: cert(account) });
-  handle = createApi({
-    db: getFirestore(),
-    secret: () => account.private_key,
-    verify: async token => {
-      try {
-        const decoded = await getAuth().verifyIdToken(token);
-        const provider = decoded.firebase ? decoded.firebase.sign_in_provider : null;
-        return { uid: decoded.uid, name: decoded.name || null, photo: decoded.picture || null, anon: provider === 'anonymous', email: decoded.email || null, verified: decoded.email_verified === true, provider };
-      } catch {
-        return null;
-      }
-    }
-  });
-  return handle;
-}
-
-function cors(req, res) {
-  const origin = req.headers.origin;
-  if (origin && (ORIGINS.includes(origin) || LOCAL.test(origin))) {
-    res.setHeader('Access-Control-Allow-Origin', origin);
-    res.setHeader('Vary', 'Origin');
-  }
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
-  res.setHeader('Access-Control-Max-Age', '86400');
-}
-
-export default async function handler(req, res) {
-  cors(req, res);
-  if (req.method === 'OPTIONS') return res.status(204).end();
-  if (req.method !== 'POST') return res.status(405).json({ error: 'method' });
-  const header = req.headers.authorization || '';
-  const token = header.startsWith('Bearer ') ? header.slice(7) : '';
-  try {
-    const out = await setup()(token, req.body && typeof req.body === 'object' ? req.body : {});
-    return res.status(200).json(out);
-  } catch (e) {
-    if (e instanceof Fail) return res.status(e.status).json({ error: e.code });
-    console.error(e);
-    return res.status(500).json({ error: 'server' });
-  }
-}
+export default createHandler({ origins: [...CLOUD.origins, ...(GAME.origins || [])], createApi });

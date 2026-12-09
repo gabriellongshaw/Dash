@@ -214,17 +214,3 @@
   white-space: normal;
   line-height: 1.2;
 }
-
-.controls-touch-row .controls-segment {
-  grid-template-columns: repeat(2, minmax(82px, auto));
-  flex-shrink: 0;
-}
-
-.controls-touch-row .sound-pill {
-  width: calc((100% - 4px) / 2);
-}
-
-.controls-touch-row .sound-segment-btn {
-  padding: 7px 12px;
-  white-space: nowrap;
-}

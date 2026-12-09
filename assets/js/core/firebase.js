@@ -1,26 +1,26 @@
+import { GAME } from '../game/config.js';
+import { CLOUD } from './cloud.js';
+
 let cached = null;
 
-const firebaseConfig = {
-  apiKey: "AIzaSyD3xzWI80MYUkgK6QhVXbgQV4OU312JYDs",
-  authDomain: "dash-game-5bdf1.firebaseapp.com",
-  projectId: "dash-game-5bdf1",
-  storageBucket: "dash-game-5bdf1.firebasestorage.app",
-  messagingSenderId: "290554058051",
-  appId: "1:290554058051:web:8e8d480a7773ea859d4bf6",
-  measurementId: "G-9DNJ91WJFK"
-};
+const SDK = 'https://www.gstatic.com/firebasejs/10.5.2';
 
 export function loadFirebase() {
-  if (window.__dashRedirect) return new Promise(() => {});
+  if (window.__gameRedirect) return new Promise(() => {});
   if (!cached) {
     cached = (async () => {
       const [appMod, authMod, fsMod] = await Promise.all([
-        import('https://www.gstatic.com/firebasejs/10.5.2/firebase-app.js'),
-        import('https://www.gstatic.com/firebasejs/10.5.2/firebase-auth.js'),
-        import('https://www.gstatic.com/firebasejs/10.5.2/firebase-firestore.js')
+        import(`${SDK}/firebase-app.js`),
+        import(`${SDK}/firebase-auth.js`),
+        GAME.firestore ? import(`${SDK}/firebase-firestore.js`) : null
       ]);
-      const app = appMod.initializeApp(firebaseConfig, 'dash');
-      return { auth: authMod.getAuth(app), db: fsMod.getFirestore(app), authMod, fsMod };
+      const app = appMod.initializeApp(CLOUD.firebase)
+      const cloud = { auth: authMod.getAuth(app), authMod };
+      if (fsMod) {
+        cloud.db = fsMod.getFirestore(app);
+        cloud.fsMod = fsMod;
+      }
+      return cloud;
     })();
     cached.catch(() => {
       cached = null;

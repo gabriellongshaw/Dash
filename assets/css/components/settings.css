@@ -64,14 +64,6 @@
   width: 52px;
 }
 
-.settings-controls .controls-touch-row .sound-segment {
-  grid-template-columns: repeat(2, minmax(82px, auto));
-}
-
-.settings-controls .controls-touch-row .sound-pill {
-  width: calc((100% - 4px) / 2);
-}
-
 .settings-card .sound-option,
 .settings-card .sound-setting,
 .settings-card .sound-link {

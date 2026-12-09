@@ -1,4 +1,6 @@
-const KEY = 'dash:mode';
+import { GAME } from '../game/config.js';
+
+const KEY = `${GAME.id}:mode`;
 
 export const MODES = ['classic', 'third'];
 

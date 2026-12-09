@@ -391,7 +391,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   createInput({ press, release });
-  document.addEventListener('dash:controls-open', () => pauseGame && pauseGame());
+  document.addEventListener('game:controls-open', () => pauseGame && pauseGame());
 
   window.addEventListener('keydown', e => {
     if (controls.capturing) return;

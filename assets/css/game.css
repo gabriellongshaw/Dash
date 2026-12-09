@@ -1,0 +1,37 @@
+.controls-touch-row .controls-segment {
+  grid-template-columns: repeat(2, minmax(82px, auto));
+  flex-shrink: 0;
+}
+
+.controls-touch-row .sound-pill {
+  width: calc((100% - 4px) / 2);
+}
+
+.controls-touch-row .sound-segment-btn {
+  padding: 7px 12px;
+  white-space: nowrap;
+}
+
+.settings-controls .controls-touch-row .sound-segment {
+  grid-template-columns: repeat(2, minmax(82px, auto));
+}
+
+.settings-controls .controls-touch-row .sound-pill {
+  width: calc((100% - 4px) / 2);
+}
+
+@media (max-width: 420px) {
+  .power-card {
+    grid-template-columns: auto 1fr;
+  }
+  .power-icon {
+    grid-row: span 4;
+    align-self: start;
+  }
+  .power-buy {
+    grid-column: 1 / -1;
+    grid-row: auto;
+    order: 9;
+    margin-top: 6px;
+  }
+}
