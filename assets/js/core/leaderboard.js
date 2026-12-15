@@ -1,6 +1,6 @@
 import { GAME } from '../game/config.js';
 import { loadFirebase } from './firebase.js';
-import { FIRST_WEEK } from './quests.js';
+import { FIRST_WEEK } from '../game/quests.js';
 
 const ALL_TIME = `${GAME.id}Board`;
 const WEEKS = `${GAME.id}Weeks`;

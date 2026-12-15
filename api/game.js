@@ -12,7 +12,8 @@ import { Fail, PHOTO_MODES, cleanPhoto, createDispatcher, createHandler, createR
 import { MAX_MULT, POWERUP_IDS, cleanLevels, durationOf, emptyLevels, pickupCap, upgradeCost } from '../assets/js/core/powerups.js';
 import { applyLife, cleanLife, cleanUnlocked, emptyLife, findAchievement, newlyUnlocked } from '../assets/js/core/achievements.js';
 import { claimStreak, cleanStreak, emptyStreak } from '../assets/js/core/streak.js';
-import { allQuests, applyRun, cleanQuests, freshQuests, isClaimed, markClaimed, progressOf, rollQuests, weekBoardScore } from '../assets/js/core/quests.js';
+import { allQuests, applyRun, cleanQuests, freshQuests, isClaimed, markClaimed, progressOf, rollQuests } from '../assets/js/core/quests.js';
+import { weekBoardScore } from '../assets/js/game/quests.js';
 
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || '';
 const RELEASE_SECRET = process.env.RELEASE_SECRET || '';
