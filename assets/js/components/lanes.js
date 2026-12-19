@@ -17,6 +17,8 @@ const GATE_D = 28;
 const TRAIN_H = 128;
 const COIN_GAP = 34;
 const COIN_UP = 24;
+const COIN_CHANCE = 0.4;
+const GUIDE_CHANCE = 0.3;
 const GATE_CLEARANCE = 36;
 const GATE_TOP = 150;
 const DRONE_D = 36;
@@ -369,12 +371,12 @@ export class LaneSpawner {
   }
 
   coinLine(a, z, count) {
-    if (Math.random() > 0.85) return;
+    if (Math.random() > COIN_CHANCE) return;
     for (let i = 0; i < count; i++) this.coin(a, z + i * COIN_GAP, COIN_UP);
   }
 
   jumpCoins(a, zc, speed) {
-    if (Math.random() > 0.85) return;
+    if (Math.random() > COIN_CHANCE) return;
     const T = jumpTime();
     const n = 6;
     for (let i = 0; i < n; i++) {
@@ -384,7 +386,7 @@ export class LaneSpawner {
   }
 
   ladderCoins(a, zc, speed) {
-    if (Math.random() > 0.85) return;
+    if (Math.random() > COIN_CHANCE) return;
     const n = 6;
     const span = speed * jumpTime() * 1.3;
     const peak = WALL_H + 34;
@@ -412,7 +414,7 @@ export class LaneSpawner {
   }
 
   guide(first, coins, z, width) {
-    if (this.coins.length > coins || Math.random() > 0.75) return;
+    if (this.coins.length > coins || Math.random() > GUIDE_CHANCE) return;
     const blocked = [false, false, false];
     for (const o of this.obstacles.slice(first)) for (let a = o.a; a <= o.b; a++) blocked[a + 1] = true;
     const free = [-1, 0, 1].filter(a => !blocked[a + 1]);
