@@ -128,6 +128,79 @@ const view = p => ({
   privacy: p.privacy
 });
 
+export function maxMeters(seconds) {
+  return Math.floor(distanceAt(seconds) / PX_PER_METER);
+}
+
+const EXTRA_FIELDS = ['bonus', 'noJump', 'noSlide', 'droneSlides', 'lanes', 'airCoins', 'shieldSaves'];
+
+export function cleanRun(data) {
+  const src = data && typeof data === 'object' ? data : {};
+  const read = v => (Number.isFinite(v) && v >= 0 ? Math.floor(v) : null);
+  const run = {
+    meters: read(src.meters),
+    coins: read(src.coins),
+    jumps: read(src.jumps),
+    doubles: read(src.doubles),
+    slides: read(src.slides),
+    dodged: read(src.dodged)
+  };
+  if (Object.values(run).some(v => v === null)) return null;
+  for (const key of EXTRA_FIELDS) {
+    const value = src[key] === undefined ? 0 : read(src[key]);
+    if (value === null) return null;
+    run[key] = value;
+  }
+  const picked = src.picked && typeof src.picked === 'object' ? src.picked : {};
+  run.picked = {};
+  for (const id of POWERUP_IDS) {
+    const value = picked[id] === undefined ? 0 : read(picked[id]);
+    if (value === null) return null;
+    run.picked[id] = value;
+  }
+  run.pickups = POWERUP_IDS.reduce((sum, id) => sum + run.picked[id], 0);
+  const mult = src.maxMult === undefined ? 1 : read(src.maxMult);
+  if (mult === null) return null;
+  run.maxMult = Math.max(1, mult);
+  run.mode = MODES.includes(src.mode) ? src.mode : 'side';
+  return run;
+}
+
+export const runScore = run => run.meters + run.coins * 5 + run.bonus;
+
+export function checkRun(run, elapsed, levels = emptyLevels()) {
+  if (elapsed < MIN_RUN_SECONDS) return 'too-short';
+  if (elapsed > MAX_RUN_SECONDS) return 'too-long';
+  const seconds = elapsed + LEAD_SECONDS;
+  if (run.meters > Math.floor(maxMeters(seconds) * SPEED_SLACK) + 1) return 'distance';
+  const coinCap = (COINS_BASE + run.meters * COINS_PER_METER) * (run.picked.magnet > 0 ? MAGNET_COIN_SLACK : 1);
+  if (run.coins > coinCap) return 'coins';
+  if (run.dodged > DODGED_BASE + run.meters * DODGED_PER_METER) return 'dodged';
+  const actions = ACTIONS_BASE + seconds * ACTIONS_PER_SECOND;
+  if (run.jumps > actions || run.slides > actions) return 'actions';
+  if (run.doubles > run.jumps) return 'doubles';
+  const powerups = checkPowerups(run, seconds, levels);
+  if (powerups) return powerups;
+  if (run.noJump > run.meters || run.noSlide > run.meters) return 'streaks';
+  if (run.droneSlides > run.dodged || run.airCoins > run.coins) return 'counts';
+  if (run.lanes > actions || (run.mode !== 'third' && run.lanes > 0)) return 'lanes';
+  return null;
+}
+
+function checkPowerups(run, seconds, levels) {
+  if (run.pickups > pickupCap(run.meters)) return 'pickups';
+  if (run.shieldSaves > run.picked.shield) return 'shield';
+  const boosts = run.picked.multiplier;
+  if (run.maxMult > 1 && (!boosts || run.maxMult > Math.min(MAX_MULT, 1 + boosts))) return 'multiplier';
+  if (run.bonus > 0) {
+    if (!boosts) return 'bonus';
+    const live = Math.min(1, (boosts * durationOf('multiplier', levels.multiplier)) / seconds);
+    const allowed = Math.floor((run.meters + run.coins * 5) * (Math.max(2, run.maxMult) - 1) * live * 1.05) + 1;
+    if (run.bonus > allowed) return 'bonus';
+  }
+  return null;
+}
+
 export function createApi({ db, verify, secret, now = () => Date.now(), adminEmail = ADMIN_EMAIL, releaseSecret = RELEASE_SECRET }) {
   const people = createPeople({ db, game: GAME });
   const profileRef = people.profileRef;
