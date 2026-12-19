@@ -229,7 +229,7 @@ document.addEventListener('DOMContentLoaded', () => {
     renderMeta();
   }
 
-  const tabButtons = [...document.querySelectorAll('.tab')];
+  const tabButtons = [...tabs.querySelectorAll('.tab')];
   tabButtons.forEach(tab => {
     tab.addEventListener('click', () => {
       if (scope === tab.dataset.scope) return;
@@ -245,14 +245,14 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  const modeSwitch = $('mode-switch');
-  const modeButtons = [...modeSwitch.querySelectorAll('.mode-option')];
+  const modeTabs = $('mode-tabs');
+  const modeButtons = [...modeTabs.querySelectorAll('.tab')];
   const showMode = () => {
-    modeSwitch.style.setProperty('--i', mode === 'third' ? 1 : 0);
+    modeTabs.style.setProperty('--i', mode === 'third' ? 1 : 0);
     modeButtons.forEach(b => {
       const active = b.dataset.mode === mode;
       b.classList.toggle('active', active);
-      b.setAttribute('aria-pressed', active);
+      b.setAttribute('aria-selected', active);
     });
   };
   modeButtons.forEach(b => {
