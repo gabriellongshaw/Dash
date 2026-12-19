@@ -1,7 +1,8 @@
 import { profile } from '../core/profile.js';
 import { getMode } from '../core/mode.js';
 import { fetchBoard, fetchRank, shortName } from '../core/leaderboard.js';
-import { msUntilReset, weekBoardScore } from '../core/quests.js';
+import { msUntilReset } from '../core/quests.js';
+import { weekBoardScore } from '../game/quests.js';
 import { mountAccount, signInFlow } from '../components/account.js';
 import { detectTouch } from '../core/theme.js';
 import { initPageFadeIn, navigateTo } from '../core/transition.js';
