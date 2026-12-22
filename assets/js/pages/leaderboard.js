@@ -303,10 +303,3 @@ document.addEventListener('DOMContentLoaded', () => {
   renderChrome();
   load(false);
 });
-    el.addEventListener('touchend', remove, { passive: true });
-    el.addEventListener('touchcancel', remove, { passive: true });
-  });
-
-  renderChrome();
-  load(false);
-});

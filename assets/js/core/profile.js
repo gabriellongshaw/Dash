@@ -643,12 +643,4 @@ export const profile = {
     cloud.fsMod.updateDoc(docRef(), { ['equipped.' + kind]: id }).catch(() => refresh());
     return true;
   }
-};Ready || !state.uid) return false;
-    const kind = kindOf(id);
-    state = { ...state, equipped: { ...state.equipped, [kind]: id } };
-    persist();
-    emit();
-    cloud.fsMod.updateDoc(docRef(), { ['equipped.' + kind]: id }).catch(() => refresh());
-    return true;
-  }
 };
