@@ -3,7 +3,7 @@ import { getMode } from '../core/mode.js';
 import { fetchBoard, fetchRank, shortName } from '../core/leaderboard.js';
 import { msUntilReset } from '../core/quests.js';
 import { weekBoardScore } from '../game/quests.js';
-import { mountAccount, signInFlow } from '../components/account.js';
+import { mountAccount, signInFlow, openAccount } from '../components/account.js';
 import { detectTouch } from '../core/theme.js';
 import { initPageFadeIn, navigateTo } from '../core/transition.js';
 import { setCoins, setShown } from '../core/motion.js';
@@ -226,7 +226,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setShown(note, profile.session.status === 'out');
     setCoins($('wallet'), profile.state.coins);
     setShown(visibility, signedIn);
-    visibility.textContent = profile.state.publicBoard ? 'Hide me from the leaderboard' : 'Show me on the leaderboard';
+    visibility.textContent = 'Leaderboard privacy';
     renderMeta();
   }
 
@@ -270,9 +270,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   visibility.addEventListener('click', () => {
     visibility.blur();
-    profile.setPublicBoard(!profile.state.publicBoard);
-    Object.keys(cache).forEach(k => delete cache[k]);
-    setTimeout(reload, 900);
+    openAccount();
   });
 
   $('note-signin').addEventListener('click', () => signInFlow());
@@ -298,6 +296,13 @@ document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('.leave-button').forEach(el => {
     el.addEventListener('touchstart', () => el.classList.add('hover'), { passive: true });
     const remove = () => el.classList.remove('hover');
+    el.addEventListener('touchend', remove, { passive: true });
+    el.addEventListener('touchcancel', remove, { passive: true });
+  });
+
+  renderChrome();
+  load(false);
+});
     el.addEventListener('touchend', remove, { passive: true });
     el.addEventListener('touchcancel', remove, { passive: true });
   });

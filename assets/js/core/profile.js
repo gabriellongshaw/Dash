@@ -617,16 +617,6 @@ export const profile = {
     return out;
   },
 
-  setPublicBoard(on) {
-    if (!cloudReady || !state.uid || state.anon) return;
-    state = { ...state, publicBoard: !!on };
-    persist();
-    emit();
-    call('setPublicBoard', { on: !!on })
-      .then(out => applyServer(out.profile))
-      .catch(() => refresh());
-  },
-
   async buy(id) {
     const item = findItem(id);
     if (!item) return { ok: false, reason: 'unknown' };
@@ -646,6 +636,14 @@ export const profile = {
     const item = findItem(id);
     if (!item || !state.owned.includes(id)) return false;
     if (!cloudReady || !state.uid) return false;
+    const kind = kindOf(id);
+    state = { ...state, equipped: { ...state.equipped, [kind]: id } };
+    persist();
+    emit();
+    cloud.fsMod.updateDoc(docRef(), { ['equipped.' + kind]: id }).catch(() => refresh());
+    return true;
+  }
+};Ready || !state.uid) return false;
     const kind = kindOf(id);
     state = { ...state, equipped: { ...state.equipped, [kind]: id } };
     persist();
