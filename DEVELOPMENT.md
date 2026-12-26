@@ -152,24 +152,24 @@ The gear button on every page opens a small menu with Music, Sound effects and B
 
 ## Structure
 
-- `index.html` — home screen with an animated background and quick links to quests, leaderboard and friends
-- `play/` — the game page
-- `privacy/` — privacy and advertising notice
-- `settings/` — sound, blur and controls
-- `shop/` — the shop page
-- `quests/` — daily and weekly quests
-- `friends/` — usernames, friends and gifting
-- `polls/` — polls, feedback and suggestions
-- `profile/` — player profiles, friend actions and your privacy settings
-- `leaderboard/` — weekly and all-time rankings
-- `assets/js/core/` — audio and music, difficulty curve, theme, profile (guest and cloud saves), Firebase loader, cosmetics, worlds, quests, leaderboard, utilities
-- `server/` — friends, gifting, privacy, blocking, polls and announcements logic used by the API
-- `scripts/` — release automation (`release.mjs`, `release-lib.mjs`, `release-titles.json`, `player-notes.json`) and the service worker builder
-- `tests/` — API and release tests
-- `.github/workflows/` — release workflow
-- `api/` — Vercel API that validates runs and owns coins, items, quests and scores
-- `assets/js/components/` — game engines (Classic and third person), runner, characters, hats, obstacles, lanes, perspective renderer, world, particles, account UI
-- `assets/js/pages/` — page entry points
+- `index.html`: home screen with an animated background and quick links to quests, leaderboard and friends
+- `play/`: the game page
+- `privacy/`: privacy and advertising notice
+- `settings/`: sound, blur and controls
+- `shop/`: the shop page
+- `quests/`: daily and weekly quests
+- `friends/`: usernames, friends and gifting
+- `polls/`: polls, feedback and suggestions
+- `profile/`: player profiles, friend actions and your privacy settings
+- `leaderboard/`: weekly and all-time rankings
+- `assets/js/core/`: audio and music, difficulty curve, theme, profile (guest and cloud saves), Firebase loader, cosmetics, worlds, quests, leaderboard, utilities
+- `server/`: friends, gifting, privacy, blocking, polls and announcements logic used by the API
+- `scripts/`: release automation (`release.mjs`, `release-lib.mjs`, `release-titles.json`, `player-notes.json`) and the service worker builder
+- `tests/`: API and release tests
+- `.github/workflows/`: release workflow
+- `api/`: Vercel API that validates runs and owns coins, items, quests and scores
+- `assets/js/components/`: game engines (Classic and third person), runner, characters, hats, obstacles, lanes, perspective renderer, world, particles, account UI
+- `assets/js/pages/`: page entry points
 
 ## The platform
 
