@@ -2,6 +2,7 @@ import { World } from '../components/world.js';
 import { Runner } from '../components/runner.js';
 import { fitStage } from '../components/stage.js';
 import { mountAccount } from '../components/account.js';
+import { mountGameMenu } from '../components/game-menu.js';
 import { profile } from '../core/profile.js';
 import { resolveLook, resolveWorld } from '../core/cosmetics.js';
 import { readPalette, onThemeChange, detectTouch, isDark } from '../core/theme.js';
@@ -22,6 +23,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initAudio(1);
   mountSound(document.querySelector('.home-tools'), { first: true });
   mountAccount(document.getElementById('account'), './');
+  mountGameMenu(document.querySelector('.home-nav'));
   mountVersion(document.querySelector('.credits-container'), { href: 'announcements/', inline: true });
 
   const bestEl = document.getElementById('home-best');
