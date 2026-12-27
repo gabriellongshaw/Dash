@@ -8,8 +8,8 @@ import { createAnnouncements } from '../server/announcements.js';
 import { createPolls } from '../server/polls.js';
 import { CLOUD } from '../assets/js/core/cloud.js';
 import { createPeople, IDENTITY } from '../server/people.js';
-import { Fail, PHOTO_MODES, cleanPhoto, createDispatcher, createHandler, createRunTokens, shortName, whole } from '../server/runtime.js';
-import { MAX_MULT, POWERUP_IDS, cleanLevels, durationOf, emptyLevels, pickupCap, upgradeCost } from '../assets/js/core/powerups.js';
+import { Fail, earn, overlaps, PHOTO_MODES, cleanPhoto, createDispatcher, createHandler, createRunTokens, shortName, whole } from '../server/runtime.js';
+import { MAX_MULT, POWERUP_IDS, cleanLevels, emptyLevels, pickupCap, upgradeCost } from '../assets/js/core/powerups.js';
 import { applyLife, cleanLife, cleanUnlocked, emptyLife, findAchievement, newlyUnlocked } from '../assets/js/core/achievements.js';
 import { claimStreak, cleanStreak, emptyStreak } from '../assets/js/core/streak.js';
 import { allQuests, applyRun, cleanQuests, freshQuests, isClaimed, markClaimed, progressOf, rollQuests } from '../assets/js/core/quests.js';
@@ -31,6 +31,7 @@ const ACTIONS_BASE = 6;
 const ACTIONS_PER_SECOND = 6;
 const MAGNET_COIN_SLACK = 1.35;
 
+const DAILY_RUN_COINS = 20000;
 const ANON_ACTIONS = new Set(['syncProfile', 'startRun', 'submitRun', 'doubleCoins', 'claimQuest', 'buyItem', 'upgradePowerup', 'claimLogin', 'viewProfile', 'listPosts', 'listReplies', 'listAnnouncements']);
 
 const DEFAULT_OWNED = ['skin:emerald', 'hat:none', 'char:bot', 'world:skyline'];
@@ -58,6 +59,9 @@ const defaults = () => ({
   streak: emptyStreak(),
   publicBoard: true,
   lastRun: 0,
+  lastEnd: 0,
+  earnedDay: '',
+  earnedCoins: 0,
   username: null,
   usernameAt: 0,
   displayName: null,
@@ -94,6 +98,9 @@ function sanitize(raw) {
     streak: cleanStreak(data.streak),
     publicBoard: data.publicBoard !== false,
     lastRun: whole(data.lastRun),
+    lastEnd: whole(data.lastEnd),
+    earnedDay: typeof data.earnedDay === 'string' ? data.earnedDay.slice(0, 10) : '',
+    earnedCoins: whole(data.earnedCoins),
     lastCoins: whole(data.lastCoins),
     bonusRun: whole(data.bonusRun),
     username: typeof data.username === 'string' ? data.username.toLowerCase() : null,
@@ -194,8 +201,7 @@ function checkPowerups(run, seconds, levels) {
   if (run.maxMult > 1 && (!boosts || run.maxMult > Math.min(MAX_MULT, 1 + boosts))) return 'multiplier';
   if (run.bonus > 0) {
     if (!boosts) return 'bonus';
-    const live = Math.min(1, (boosts * durationOf('multiplier', levels.multiplier)) / seconds);
-    const allowed = Math.floor((run.meters + run.coins * 5) * (Math.max(2, run.maxMult) - 1) * live * 1.05) + 1;
+    const allowed = Math.floor((run.meters + run.coins * 5) * (Math.max(2, run.maxMult) - 1) * 1.05) + 25;
     if (run.bonus > allowed) return 'bonus';
   }
   return null;
@@ -308,8 +314,9 @@ export function createApi({ db, verify, secret, now = () => Date.now(), adminEma
           console.warn('run rejected replay', user.uid);
           return { profile, rejected: 'replay', again: started === profile.lastRun };
         }
+        if (overlaps(started, profile.lastEnd)) return { profile, rejected: 'overlap' };
         const problem = checkRun(run, (now() - started) / 1000, profile.powerups);
-        const base = { lastRun: started, lastCoins: 0, updatedAt: FieldValue.serverTimestamp() };
+        const base = { lastRun: started, lastEnd: now(), lastCoins: 0, updatedAt: FieldValue.serverTimestamp() };
         if (problem) {
           console.warn('run rejected', problem, JSON.stringify({ ...run, seconds: (now() - started) / 1000 }));
           tx.update(profileRef(user.uid), base);
@@ -320,9 +327,12 @@ export function createApi({ db, verify, secret, now = () => Date.now(), adminEma
         const quests = applyRun(profile.quests, { ...run, score: third ? 0 : score });
         const weekNow = quests.week;
         const earned = award({ ...profile, life: applyLife(profile.life, run, run.mode) });
+        const pay = earn(profile, run.coins, DAILY_RUN_COINS, now());
         const next = {
           ...earned.profile,
-          coins: earned.profile.coins + run.coins,
+          coins: earned.profile.coins + pay.coins,
+          earnedDay: pay.earnedDay,
+          earnedCoins: pay.earnedCoins,
           runs: profile.runs + 1,
           best: third ? profile.best : Math.max(profile.best, score),
           vBest: third ? profile.vBest : Math.max(profile.vBest, score),
@@ -344,7 +354,7 @@ export function createApi({ db, verify, secret, now = () => Date.now(), adminEma
           weekThird: next.weekThird,
           quests,
           ...base,
-          lastCoins: run.coins
+          lastCoins: pay.coins, earnedDay: pay.earnedDay, earnedCoins: pay.earnedCoins
         });
         return { profile: next, rejected: null };
       });
