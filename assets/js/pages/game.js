@@ -284,7 +284,8 @@ document.addEventListener('DOMContentLoaded', () => {
     else if (game.state === 'over' && overReady) restart();
   }
 
-  const SWIPE = 30;
+  const SWIPE = 18;
+  const QUICK_SLIDE = 260;
   const TAP_MOVE = 14;
   const TAP_TIME = 280;
   const DOMINANCE = 1.25;
@@ -294,7 +295,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const canvas = $('game-canvas');
     const release = id => {
       const t = touches.get(id);
-      if (t && t.sliding) game.slide(false);
+      if (t && t.sliding) {
+        game.slide(false);
+        if (performance.now() - t.at < QUICK_SLIDE) game.slide(true, true);
+      }
       touches.delete(id);
       return t;
     };
@@ -309,16 +313,16 @@ document.addEventListener('DOMContentLoaded', () => {
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY, at: performance.now(), acted: false, drift: 0, sliding: false });
     });
     const swipe = (dx, dy, hold) => {
-      const ax = Math.abs(dx);
+      const ax = Math.abs(dx) * DOMINANCE;
       const ay = Math.abs(dy);
-      if (ax >= ay * DOMINANCE) game.move(dx < 0 ? -1 : 1);
-      else if (ay >= ax * DOMINANCE) {
+      if (ax >= ay) game.move(dx < 0 ? -1 : 1);
+      else {
         if (dy < 0) game.jump();
         else if (hold) {
           game.slide(true);
           return 'slide';
         } else game.slide(true, true);
-      } else return null;
+      }
       return 'done';
     };
     canvas.addEventListener('pointermove', e => {
@@ -328,10 +332,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const dy = e.clientY - t.y;
       t.drift = Math.max(t.drift, Math.abs(dx), Math.abs(dy));
       if (t.acted || game.state !== 'playing' || Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE) return;
-      const result = swipe(dx, dy, true);
-      if (!result) return;
       t.acted = true;
-      t.sliding = result === 'slide';
+      t.at = performance.now();
+      t.sliding = swipe(dx, dy, true) === 'slide';
     });
     canvas.addEventListener('pointerup', e => {
       const t = release(e.pointerId);

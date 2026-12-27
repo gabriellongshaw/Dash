@@ -27,7 +27,7 @@ const FEET = 0.8;
 const BACK_SCALE = 0.9;
 const RUNNER_H = 340;
 const LANE_FIT = 0.3;
-const FOLLOW = 0.1;
+const FOLLOW = 0.38;
 const CAM_RATE = 9;
 const LOOK = 0.6;
 const START_Z = 800;
@@ -191,7 +191,10 @@ export class ThirdPersonGame {
   jump() {
     if (this.state !== 'playing') return;
     const result = this.runner.jump();
-    if (result) this.track.jumped(this.dist);
+    if (result) {
+      this.track.jumped(this.dist);
+      this.slideTimer = 0;
+    }
     if (result === 'jump') audio.sfx('jump');
     else if (result === 'double') audio.sfx('double');
   }
