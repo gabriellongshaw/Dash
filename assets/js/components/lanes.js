@@ -41,7 +41,7 @@ const MISSILE_EXTRA = 320;
 const MISSILE_WARN = 0.75;
 
 const ROLLER_R = 17;
-const rollRate = surface => Math.min(30, surface / ROLLER_R);
+const rollRate = surface => Math.min(11, surface / ROLLER_R);
 const lane = () => randInt(-1, 1);
 const pace = speed => BASE_SPEED + Math.max(0, speed - BASE_SPEED) * PACE_RATE;
 const arrival = (z, speed, extra = 0) => z / (speed + extra);

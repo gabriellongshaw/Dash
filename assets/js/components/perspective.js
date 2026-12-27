@@ -454,81 +454,54 @@ function tape(ctx, v, band, a, b) {
   ctx.restore();
 }
 
-function disc(ctx, v, o, radius, lift) {
+function disc(ctx, v, o, radius) {
   const z = Math.max(o.z + o.d / 2, NEAR);
   const k = v.F / z;
   const m = (o.x0 + o.x1) / 2;
-  const x = v.cx + (m - v.x) * k;
-  const y = v.hy + (v.eye - lift) * k;
   const gy = v.hy + v.eye * k;
   const r = radius * k;
-  const dx = clamp((m - v.x) * 0.05, -4, 4) * k;
-  const dy = -4 * k;
+  const x = v.cx + (m - v.x) * k;
+  const y = gy - r;
+  const side = v.x < m ? -1 : 1;
+  const half = r * 0.34;
+  const face = r * (0.3 + Math.min(0.2, Math.abs(m - v.x) / 500));
   const pal = v.pal;
+  const spin = o.spin;
 
-  ctx.fillStyle = pal.hazardDark;
-  ctx.fillRect(x - r * 0.1, y, r * 0.2, gy - y);
-  ctx.fillStyle = 'rgba(0,0,0,0.25)';
-  ctx.fillRect(x - r * 0.45, gy - r * 0.12, r * 0.9, r * 0.12);
-
-  const teeth = (cx, cy, tint) => {
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(-o.spin);
-    ctx.fillStyle = tint;
-    ctx.beginPath();
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * Math.PI * 2;
-      ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-      ctx.lineTo(Math.cos(a + 0.2) * r * 0.7, Math.sin(a + 0.2) * r * 0.7);
-      ctx.lineTo(Math.cos(a + 0.42) * r * 0.7, Math.sin(a + 0.42) * r * 0.7);
-    }
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-  };
-  const was = ctx.globalAlpha;
-  ctx.globalAlpha = was * 0.55;
-  teeth(x - dx, y - dy, '#000');
-  ctx.globalAlpha = was;
   ctx.fillStyle = pal.hazardDark;
   ctx.beginPath();
-  ctx.arc(x - dx * 0.5, y - dy * 0.5, r * 0.7, 0, Math.PI * 2);
+  ctx.ellipse(x - side * half, y, face, r, 0, 0, Math.PI * 2);
   ctx.fill();
-  teeth(x, y, pal.hazardDark);
+  ctx.fillRect(x - half, y - r, half * 2, r * 2);
 
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(-o.spin);
+  ctx.fillStyle = pal.hazardLight;
+  for (let i = 0; i < 12; i++) {
+    const a = spin + (i / 12) * Math.PI * 2;
+    const c = Math.cos(a);
+    if (c <= 0) continue;
+    const ty = y + Math.sin(a) * r * 0.94;
+    const th = Math.max(1, r * 0.13 * c);
+    ctx.fillRect(x - half, ty - th / 2, half * 2, th);
+  }
+
+  const fx = x + side * half;
   ctx.fillStyle = pal.hazard;
   ctx.beginPath();
-  ctx.arc(0, 0, r * 0.66, 0, Math.PI * 2);
+  ctx.ellipse(fx, y, face, r, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = pal.hazardDark;
-  ctx.lineWidth = Math.max(1, r * 0.07);
+  ctx.lineWidth = Math.max(1, r * 0.1);
   ctx.beginPath();
-  ctx.arc(0, 0, r * 0.46, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.fillStyle = pal.hazardDark;
-  for (let i = 0; i < 4; i++) {
-    ctx.rotate(Math.PI / 2);
-    ctx.beginPath();
-    ctx.arc(r * 0.3, 0, r * 0.08, 0, Math.PI * 2);
-    ctx.fill();
+  for (let i = 0; i < 5; i++) {
+    const a = spin + (i / 5) * Math.PI * 2;
+    ctx.moveTo(fx, y);
+    ctx.lineTo(fx + Math.cos(a) * face * 0.78, y + Math.sin(a) * r * 0.78);
   }
-  ctx.fillStyle = pal.hazardLight;
-  ctx.globalAlpha = was * 0.8;
-  ctx.beginPath();
-  ctx.arc(0, 0, r * 0.14, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-  ctx.globalAlpha = was * 0.35;
-  ctx.strokeStyle = '#fff';
-  ctx.lineWidth = Math.max(1, r * 0.06);
-  ctx.beginPath();
-  ctx.arc(x, y, r * 0.58, Math.PI * 1.1, Math.PI * 1.45);
   ctx.stroke();
-  ctx.globalAlpha = was;
+  ctx.fillStyle = pal.hazardLight;
+  ctx.beginPath();
+  ctx.ellipse(fx, y, face * 0.24, r * 0.24, 0, 0, Math.PI * 2);
+  ctx.fill();
 }
 
 function barrel(ctx, v, o, radius, lift) {
@@ -1018,7 +991,7 @@ export function drawObstacle(ctx, v, o) {
       }
       break;
     case 'saw':
-      disc(ctx, v, o, 22, 20);
+      disc(ctx, v, o, 22);
       break;
     case 'roller':
       barrel(ctx, v, o, 17, 17);
