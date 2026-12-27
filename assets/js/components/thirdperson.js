@@ -11,7 +11,7 @@ import { audio } from '../core/audio.js';
 import { speedAt } from '../core/difficulty.js';
 import { POWERUPS } from '../core/powerups.js';
 import { RunStats } from './runstats.js';
-import { PICKUP_UP, drawMagnetAura, drawPickup3D, drawShieldAura } from './pickups.js';
+import { PICKUP_UP, drawMagnet3D, drawPickup3D, drawShield3D } from './pickups.js';
 
 const STEP = 1 / 90;
 const HALF = 9;
@@ -537,12 +537,16 @@ export class ThirdPersonGame {
     ctx.translate(x, y);
     ctx.scale(k, k);
     const lean = this.state === 'playing' ? clamp((this.lane * LANE_W - this.x) / (LANE_W * 0.6), -1, 1) : 0;
-    this.runner.drawBack(ctx, this.palette, speed, this.time, this.look, lean);
     const power = this.track.power;
-    if (power.has('magnet')) drawMagnetAura(ctx, 0, -70, 70, this.time);
-    if (power.has('shield') || power.grace > 0) {
-      drawShieldAura(ctx, 0, -70, 56, this.time, power.grace > 0 ? 1 : power.left.shield / power.span.shield);
-    }
+    const shielded = power.has('shield') || power.grace > 0;
+    const left = power.grace > 0 ? 1 : power.left.shield / power.span.shield;
+    const aura = front => {
+      if (power.has('magnet')) drawMagnet3D(ctx, 0, -31, 48, this.time, front);
+      if (shielded) drawShield3D(ctx, 0, -31, 46, this.time, left, front);
+    };
+    aura(false);
+    this.runner.drawBack(ctx, this.palette, speed, this.time, this.look, lean);
+    aura(true);
     ctx.restore();
   }
 }
