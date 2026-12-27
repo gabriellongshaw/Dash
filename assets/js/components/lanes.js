@@ -32,7 +32,7 @@ const SAW_BASE_SPEED = 300;
 const OVERTAKE_MARGIN = 40;
 const MAX_PUSH = 800;
 const RETRY_DISTANCE = 60;
-const SAW_SPIN = 14;
+const SAW_SPIN = 6;
 const SAW_SPIN_RATE = 0;
 const PACE_RATE = 0.5;
 const DENSITY = 0.6;
@@ -41,7 +41,7 @@ const MISSILE_EXTRA = 320;
 const MISSILE_WARN = 0.75;
 
 const ROLLER_R = 17;
-const rollRate = surface => Math.min(11, surface / ROLLER_R);
+const rollRate = surface => Math.min(7, surface / ROLLER_R);
 const lane = () => randInt(-1, 1);
 const pace = speed => BASE_SPEED + Math.max(0, speed - BASE_SPEED) * PACE_RATE;
 const arrival = (z, speed, extra = 0) => z / (speed + extra);

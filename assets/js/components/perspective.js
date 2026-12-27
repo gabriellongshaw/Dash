@@ -1,6 +1,7 @@
 import { clamp, mixColor, parseColor, toCss } from '../core/utils.js';
 import { LANE_W } from './lanes.js';
 import { drawProp, propsFor, tone } from './roadside.js';
+import { circle, extrude, teeth } from './solids.js';
 import { shade } from './textures.js';
 
 export const NEAR = 8;
@@ -454,112 +455,99 @@ function tape(ctx, v, band, a, b) {
   ctx.restore();
 }
 
-function disc(ctx, v, o, radius) {
-  const z = Math.max(o.z + o.d / 2, NEAR);
-  const k = v.F / z;
-  const m = (o.x0 + o.x1) / 2;
-  const gy = v.hy + v.eye * k;
-  const r = radius * k;
-  const x = v.cx + (m - v.x) * k;
-  const y = gy - r;
-  const side = v.x < m ? -1 : 1;
-  const half = r * 0.34;
-  const face = r * (0.3 + Math.min(0.2, Math.abs(m - v.x) / 500));
-  const pal = v.pal;
-  const spin = o.spin;
+function wheelPoint(v, hub, u, radius, angle) {
+  const s = radius * Math.cos(angle);
+  const x = hub.x + u * Math.cos(hub.yaw) + s * Math.sin(hub.yaw);
+  const y = hub.y + radius * Math.sin(angle);
+  const z = hub.z - u * Math.sin(hub.yaw) + s * Math.cos(hub.yaw);
+  const [sx, sy] = sidePoint(v, x, y, z);
+  return [sx, sy, Math.hypot(x - v.x, y - v.eye, z)];
+}
 
-  ctx.fillStyle = pal.hazardDark;
+function wheel(ctx, v, hub, u0, u1, profile, paint) {
+  const a = profile.map(([r, angle]) => wheelPoint(v, hub, u0, r, angle));
+  const b = profile.map(([r, angle]) => wheelPoint(v, hub, u1, r, angle));
+  return extrude(ctx, a, b, paint) ? u1 : u0;
+}
+
+function ring(ctx, v, hub, u, radius, colour) {
   ctx.beginPath();
-  ctx.ellipse(x - side * half, y, face, r, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillRect(x - half, y - r, half * 2, r * 2);
-
-  ctx.fillStyle = pal.hazardLight;
-  for (let i = 0; i < 12; i++) {
-    const a = spin + (i / 12) * Math.PI * 2;
-    const c = Math.cos(a);
-    if (c <= 0) continue;
-    const ty = y + Math.sin(a) * r * 0.94;
-    const th = Math.max(1, r * 0.13 * c);
-    ctx.fillRect(x - half, ty - th / 2, half * 2, th);
+  for (const [r, angle] of circle(radius, 14)) {
+    const p = wheelPoint(v, hub, u, r, angle);
+    ctx.lineTo(p[0], p[1]);
   }
-
-  const fx = x + side * half;
-  ctx.fillStyle = pal.hazard;
-  ctx.beginPath();
-  ctx.ellipse(fx, y, face, r, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = pal.hazardDark;
-  ctx.lineWidth = Math.max(1, r * 0.1);
-  ctx.beginPath();
-  for (let i = 0; i < 5; i++) {
-    const a = spin + (i / 5) * Math.PI * 2;
-    ctx.moveTo(fx, y);
-    ctx.lineTo(fx + Math.cos(a) * face * 0.78, y + Math.sin(a) * r * 0.78);
-  }
-  ctx.stroke();
-  ctx.fillStyle = pal.hazardLight;
-  ctx.beginPath();
-  ctx.ellipse(fx, y, face * 0.24, r * 0.24, 0, 0, Math.PI * 2);
+  ctx.closePath();
+  ctx.fillStyle = colour;
   ctx.fill();
 }
 
-function barrel(ctx, v, o, radius, lift) {
-  const z = Math.max(o.z + o.d / 2, NEAR);
-  const k = v.F / z;
+const overhead = angle => Math.sin(angle) * 0.75 - Math.cos(angle) * 0.25;
+
+function disc(ctx, v, o, radius) {
   const m = (o.x0 + o.x1) / 2;
-  const x = v.cx + (m - v.x) * k;
-  const y = v.hy + (v.eye - lift) * k;
-  const hw = ((o.x1 - o.x0) / 2) * k;
-  const r = radius * k;
+  const hub = { x: m, y: radius, z: o.z + o.d / 2, yaw: m >= v.x ? -0.5 : 0.5 };
+  if (hub.z - radius <= NEAR) return;
   const pal = v.pal;
-  const side = v.x < m ? -1 : 1;
-  const cap = Math.min(r * 0.3, hw * 0.5);
-  const rr = Math.min(r * 0.45, hw);
-  const was = ctx.globalAlpha;
-
-  ctx.fillStyle = pal.hazardDark;
+  const profile = teeth(radius, 10, o.spin);
+  const near = wheel(ctx, v, hub, -6, 6, profile, {
+    cap: pal.hazard,
+    edge: pal.hazardDark,
+    line: Math.max(1, v.F / hub.z),
+    side: i => (i % 3 === 0 ? pal.hazardLight : pal.hazardDark),
+    light: i => overhead(profile[i][1])
+  });
+  const face = near + Math.sign(near) * 0.6;
+  ring(ctx, v, hub, face, radius * 0.56, pal.hazardDark);
+  ring(ctx, v, hub, face, radius * 0.46, pal.hazard);
+  ctx.strokeStyle = pal.hazardLight;
+  ctx.lineWidth = Math.max(1, (v.F / hub.z) * 2.4);
   ctx.beginPath();
-  ctx.ellipse(x + side * hw, y, cap, r, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = pal.hazard;
-  ctx.beginPath();
-  ctx.ellipse(x + side * hw, y, cap * 0.55, r * 0.7, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.save();
-  ctx.beginPath();
-  ctx.roundRect(x - hw, y - r, hw * 2, r * 2, rr);
-  ctx.clip();
-  ctx.fillStyle = pal.hazard;
-  ctx.fillRect(x - hw, y - r, hw * 2, r * 2);
-  const bands = 5;
-  const turn = o.spin % (Math.PI * 2);
-  for (let i = 0; i < bands; i++) {
-    const a = turn + (i / bands) * Math.PI * 2;
-    const c = Math.cos(a);
-    if (c <= 0) continue;
-    const half = (Math.PI / bands) * 0.5;
-    const top = y + Math.sin(a - half) * r;
-    const bot = y + Math.sin(a + half) * r;
-    ctx.fillStyle = pal.hazardDark;
-    ctx.fillRect(x - hw, top, hw * 2, Math.max(1, bot - top));
-    ctx.fillStyle = 'rgba(255,255,255,0.18)';
-    ctx.fillRect(x - hw, top, hw * 2, Math.max(1, (bot - top) * 0.25));
+  for (let i = 0; i < 3; i++) {
+    const a = o.spin + (i / 3) * Math.PI * 2;
+    const from = wheelPoint(v, hub, face, radius * 0.44, a);
+    const to = wheelPoint(v, hub, face, radius * 0.44, a + Math.PI);
+    ctx.moveTo(from[0], from[1]);
+    ctx.lineTo(to[0], to[1]);
   }
-  const g = ctx.createLinearGradient(0, y - r, 0, y + r);
-  g.addColorStop(0, 'rgba(255,255,255,0.32)');
-  g.addColorStop(0.45, 'rgba(255,255,255,0)');
-  g.addColorStop(1, 'rgba(0,0,0,0.38)');
-  ctx.fillStyle = g;
-  ctx.fillRect(x - hw, y - r, hw * 2, r * 2);
-  ctx.restore();
-  ctx.strokeStyle = pal.hazardDark;
-  ctx.lineWidth = Math.max(1, r * 0.1);
-  ctx.beginPath();
-  ctx.roundRect(x - hw, y - r, hw * 2, r * 2, rr);
   ctx.stroke();
-  ctx.globalAlpha = was;
+  ring(ctx, v, hub, face, radius * 0.16, pal.hazardLight);
+}
+
+function barrel(ctx, v, o, radius, lift) {
+  const hub = { x: (o.x0 + o.x1) / 2, y: lift, z: o.z + o.d / 2, yaw: 0 };
+  if (hub.z - radius * 1.2 <= NEAR) return;
+  const half = (o.x1 - o.x0) / 2;
+  const pal = v.pal;
+  const line = Math.max(1, (v.F / hub.z) * 1.2);
+  const body = circle(radius, 16, o.spin);
+  const rim = circle(radius * 1.14, 16, o.spin);
+  const step = Math.PI / 16;
+  const drum = () => wheel(ctx, v, hub, -half + 6, half - 6, body, {
+    cap: pal.hazardDark,
+    edge: pal.hazardDark,
+    line,
+    side: i => (i % 4 < 2 ? pal.hazard : pal.hazardDark),
+    light: i => overhead(body[i][1] + step)
+  });
+  const band = (u0, u1) => {
+    const end = wheel(ctx, v, hub, u0, u1, rim, {
+      cap: pal.hazardDark,
+      edge: pal.hazard,
+      line,
+      side: i => (i % 4 === 0 ? pal.hazardLight : pal.hazardDark),
+      light: i => overhead(rim[i][1] + step)
+    });
+    if (Math.abs(end) === half && Math.sign(end) === Math.sign(v.x - hub.x)) {
+      ring(ctx, v, hub, end * 1.01, radius * 0.6, pal.hazard);
+      ring(ctx, v, hub, end * 1.02, radius * 0.24, pal.hazardLight);
+    }
+  };
+  const left = () => band(-half, -half + 7);
+  const right = () => band(half - 7, half);
+  const fromRight = v.x > hub.x;
+  (fromRight ? left : right)();
+  drum();
+  (fromRight ? right : left)();
 }
 
 function spikes(ctx, v, o) {
