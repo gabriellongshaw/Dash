@@ -259,7 +259,7 @@ export class ThirdPersonGame {
     if (!track.waiting) track.waiting = track.clock.due(this.dist / 30);
     if (!track.waiting) return;
     const z = this.spawner.spawnZ;
-    const free = [-1, 0, 1].filter(a => !this.spawner.obstacles.some(o => o.a <= a && a <= o.b && o.z < z + PICKUP_CLEAR && o.z + o.d > z - PICKUP_CLEAR));
+    const free = [-1, 0, 1].filter(a => !this.spawner.blocked({ x: a * LANE_W, z, up: PICKUP_UP }, this.speed) && !this.spawner.obstacles.some(o => o.a <= a && a <= o.b && o.z < z + PICKUP_CLEAR && o.z + o.d > z - PICKUP_CLEAR));
     if (!free.length) return;
     const a = free[Math.floor(Math.random() * free.length)];
     this.spawner.coins.push({ pk: track.waiting, x: a * LANE_W, z, up: PICKUP_UP, taken: false, ph: z * 0.011 });

@@ -35,8 +35,9 @@ const ROLLER_EXTRA = 130;
 const SAW_EXTRA_BASE = 30;
 const SAW_EXTRA_RATE = 0.28;
 const SAW_BASE_SPEED = 300;
-const OVERTAKE_MARGIN = 40;
-const MAX_PUSH = 800;
+const SEEN = 0.3;
+const SPACE = 24;
+const MAX_PUSH = 1000;
 const RETRY_DISTANCE = 60;
 const SAW_SPIN = 11;
 const PACE_RATE = 0.5;
@@ -433,28 +434,62 @@ export class LaneSpawner {
     for (let i = 0; i < count; i++) this.coin(a, z - 3 * COIN_GAP + i * COIN_GAP, COIN_UP);
   }
 
+  limit() {
+    return this.cull * SEEN;
+  }
+
+  catchUp(rear, front, frontZ, speed) {
+    const rate = rear.closing - front.closing;
+    if (rate <= 0) return 0;
+    return rate * Math.max(0, (frontZ + front.d - this.limit()) / (speed + front.closing));
+  }
+
   clearance(first, coinsFirst, speed) {
+    const fresh = this.obstacles.slice(first);
+    const solid = this.obstacles.slice(0, first);
+    const loose = [];
+    for (let i = 0; i < coinsFirst; i++) {
+      const c = this.coins[i];
+      if (c.taken) continue;
+      const item = { x0: c.x - 10, x1: c.x + 10, z: c.z - 10, d: 20, closing: 0 };
+      (c.pk ? solid : loose).push(item);
+    }
     let push = 0;
-    for (let n = first; n < this.obstacles.length; n++) {
-      const m = this.obstacles[n];
-      if (m.closing <= 0) continue;
-      for (let i = 0; i < first; i++) {
-        const o = this.obstacles[i];
-        if (o.b < m.a || o.a > m.b || o.z + o.d < 0) continue;
-        const rate = m.closing - o.closing;
-        if (rate <= 0) continue;
-        const gap = m.z - (o.z + o.d);
-        const need = (rate * (o.z + o.d + OVERTAKE_MARGIN)) / (speed + o.closing) - gap;
-        if (need > push) push = need;
-      }
-      for (let i = 0; i < coinsFirst; i++) {
-        const c = this.coins[i];
-        if (c.taken || c.z < 0 || c.x < m.x0 || c.x > m.x1) continue;
-        const need = (m.closing * (c.z + OVERTAKE_MARGIN)) / speed - (m.z - c.z);
-        if (need > push) push = need;
+    let moved = true;
+    while (moved && push <= MAX_PUSH) {
+      moved = false;
+      for (const m of fresh) {
+        for (const o of m.closing > 0 ? solid.concat(loose) : solid) {
+          if (o.x1 <= m.x0 || o.x0 >= m.x1 || o.z + o.d < this.limit()) continue;
+          const z = m.z + push;
+          let need = 0;
+          if (z >= o.z) need = this.catchUp(m, o, o.z, speed) + SPACE - (z - o.z - o.d);
+          else if (this.catchUp(o, m, z, speed) + SPACE > o.z - z - m.d) need = o.z + o.d + SPACE - z;
+          if (need > 0.5) {
+            push += need;
+            moved = true;
+          }
+        }
       }
     }
     return push;
+  }
+
+  fouls(c, o, speed) {
+    if (c.x <= o.x0 - 6 || c.x >= o.x1 + 6) return false;
+    const top = o.bob ? DRONE_HIGH + DRONE_H : o.y1;
+    if (c.up <= o.y0 - 8 || c.up >= top + 8) return false;
+    if (c.z > o.z - 10 && c.z < o.z + o.d + 10) return true;
+    return o.closing > 0 && o.z > c.z && (o.z - c.z - 10) / o.closing < (c.z - this.limit()) / speed;
+  }
+
+  blocked(c, speed) {
+    return this.obstacles.some(o => this.fouls(c, o, speed));
+  }
+
+  prune(first, coinsFirst, speed) {
+    const fresh = this.obstacles.slice(first);
+    this.coins = this.coins.filter((c, i) => c.pk || c.taken || !(i < coinsFirst ? fresh : this.obstacles).some(o => this.fouls(c, o, speed)));
   }
 
   fill(speed, from) {
@@ -463,6 +498,7 @@ export class LaneSpawner {
       const width = builders[OPENING[i % OPENING.length]](this, z, speed);
       z += width + rand(300, 370);
     }
+    this.prune(0, 0, speed);
     this.travel = 0;
     this.nextAt = z - this.spawnZ;
   }
@@ -484,6 +520,7 @@ export class LaneSpawner {
     for (let i = first; i < this.obstacles.length; i++) this.obstacles[i].z += push;
     for (let i = coins; i < this.coins.length; i++) this.coins[i].z += push;
     this.guide(first, coins, z + push, width);
+    this.prune(first, coins, speed);
     this.travel = 0;
     this.nextAt = width + push + pace(speed) * rand(0.8, 1.25) * spacingOf(dist) * DENSITY + 90;
   }
