@@ -26,6 +26,7 @@ const BUMP_X = 12;
 const WARY_TIME = 5;
 const STUMBLE_TIME = 0.4;
 const SHIFT = 10;
+const LEAN_RATE = 22;
 const SLIDE_TIME = 0.55;
 const EYE_MIN = 120;
 const EYE_MAX = 340;
@@ -160,6 +161,7 @@ export class ThirdPersonGame {
     this.from = 0;
     this.wary = 0;
     this.stumble = 0;
+    this.lean = 0;
     this.x = 0;
     this.camPos = 0;
     this.slideHeld = false;
@@ -205,6 +207,7 @@ export class ThirdPersonGame {
     if (result) {
       this.track.jumped(this.dist);
       this.slideTimer = 0;
+      this.stumble = 0;
     }
     if (result === 'jump') audio.sfx('jump');
     else if (result === 'double') audio.sfx('double');
@@ -212,7 +215,10 @@ export class ThirdPersonGame {
 
   slide(down, timed = false) {
     if (this.state !== 'playing' && this.state !== 'ready') return;
-    if (down) this.runner.drop();
+    if (down) {
+      this.runner.drop();
+      this.stumble = 0;
+    }
     if (timed) this.slideTimer = SLIDE_TIME;
     else this.slideHeld = down;
   }
@@ -223,6 +229,7 @@ export class ThirdPersonGame {
     if (next === this.lane) return;
     this.from = this.lane;
     this.lane = next;
+    this.stumble = 0;
     this.track.lanes++;
     audio.sfx('lane');
   }
@@ -524,6 +531,8 @@ export class ThirdPersonGame {
       this.camPos += (this.x * LOOK - this.camPos) * Math.min(1, CAM_RATE * dt);
       this.particles.update(dt);
       this.pops.update(dt);
+      const tilt = this.state === 'playing' ? clamp((this.lane * LANE_W - this.x) / (LANE_W * 0.6), -1, 1) : 0;
+      this.lean += (tilt - this.lean) * Math.min(1, LEAN_RATE * dt);
       if (this.state === 'over') {
         this.crash += dt;
         this.runner.fall(dt);
@@ -653,7 +662,7 @@ export class ThirdPersonGame {
     ctx.translate(x, y);
     ctx.scale(k, k);
     if (this.stumble > 0 && !this.reducedMotion) ctx.rotate(Math.sin((this.stumble / STUMBLE_TIME) * Math.PI * 3) * 0.16);
-    const lean = this.state === 'playing' ? clamp((this.lane * LANE_W - this.x) / (LANE_W * 0.6), -1, 1) : 0;
+    const lean = this.lean;
     const power = this.track.power;
     const magnet = this.fx.aura('magnet');
     const shield = this.fx.aura('shield');

@@ -43,6 +43,7 @@ export class Runner {
     this.jumpCount = 0;
     this.doubleCount = 0;
     this.grounded = true;
+    this.diving = false;
     this.sliding = false;
     this.slideHeld = false;
     this.slideTime = 0;
@@ -80,12 +81,17 @@ export class Runner {
     this.grounded = false;
     this.sliding = false;
     this.squash = -0.3;
+    this.diving = false;
+    this.pose = 0;
+    this.vis = Math.min(this.vis, 0.2);
+    this.visV = Math.min(this.visV, -6);
     return first ? 'jump' : 'double';
   }
 
   knockDown() {
     this.alive = false;
     this.sliding = false;
+    this.diving = false;
     this.pose = 0;
     this.vis = 0;
     this.visV = 0;
@@ -102,7 +108,10 @@ export class Runner {
   }
 
   drop() {
-    if (!this.grounded) this.vy = Math.max(this.vy, DROP_SPEED);
+    if (this.grounded) return;
+    this.vy = Math.max(this.vy, DROP_SPEED);
+    this.diving = true;
+    this.flip = 1;
   }
 
   setSlide(down) {
@@ -126,6 +135,7 @@ export class Runner {
         this.grounded = true;
         this.jumps = 0;
         this.landed = true;
+        this.diving = false;
         this.squash = 0.35;
         this.flip = 1;
         if (this.buffer > 0) {
@@ -159,8 +169,8 @@ export class Runner {
       this.stride -= this.stride * Math.min(1, dt * 10);
     }
 
-    this.pose += ((this.sliding ? 1 : 0) - this.pose) * Math.min(1, dt * POSE_RATE);
-    const target = this.sliding ? 1 : 0;
+    const target = this.sliding || this.diving ? 1 : 0;
+    this.pose += (target - this.pose) * Math.min(1, dt * POSE_RATE);
     this.visV += ((target - this.vis) * SPRING_K - this.visV * SPRING_D) * dt;
     this.vis = clamp(this.vis + this.visV * dt, -0.12, 1.14);
     this.squash -= this.squash * Math.min(1, dt * 14);
