@@ -30,6 +30,13 @@ export function mountPowerHud(box, live) {
     return { chip, name, time, fill };
   }
 
+  function leave(chip) {
+    chip.classList.remove('low');
+    chip.classList.add('leaving');
+    chip.addEventListener('animationend', () => chip.remove(), { once: true });
+    setTimeout(() => chip.remove(), 500);
+  }
+
   function update(list) {
     const now = new Set(list.map(item => item.id));
     for (const item of list) {
@@ -47,7 +54,7 @@ export function mountPowerHud(box, live) {
     }
     for (const id of POWERUP_IDS) {
       if (now.has(id) || !chips.has(id)) continue;
-      chips.get(id).chip.remove();
+      leave(chips.get(id).chip);
       chips.delete(id);
       say(`${POWERUPS[id].name} ended`);
     }
@@ -57,7 +64,7 @@ export function mountPowerHud(box, live) {
   return {
     update,
     clear() {
-      for (const entry of chips.values()) entry.chip.remove();
+      box.replaceChildren();
       chips.clear();
       seen = new Set();
     }

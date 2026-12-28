@@ -235,6 +235,10 @@ body.mode-third #btn-right {
   animation: powerLow 0.5s ease-in-out infinite alternate;
 }
 
+.power-chip.leaving {
+  animation: powerOut 0.3s ease-in both;
+}
+
 .power-chip-dot {
   display: block;
   width: 24px;
@@ -287,6 +291,11 @@ body.mode-third #btn-right {
 @keyframes powerIn {
   from { opacity: 0; transform: translateY(-6px) scale(0.92); }
   to { opacity: 1; transform: none; }
+}
+
+@keyframes powerOut {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(-10px) scale(0.7); }
 }
 
 @keyframes powerLow {

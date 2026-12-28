@@ -9,7 +9,7 @@ import { audio } from '../core/audio.js';
 import { speedAt } from '../core/difficulty.js';
 import { POWERUPS } from '../core/powerups.js';
 import { RunStats } from './runstats.js';
-import { Pickup, drawMagnetAura, drawShieldAura } from './pickups.js';
+import { Pickup, PowerFx, drawBreak, drawMagnetAura, drawShieldAura } from './pickups.js';
 
 const MAGNET_RANGE = 320;
 const MAGNET_PULL = 9;
@@ -36,6 +36,7 @@ export class Game {
     this.particles = new Particles();
     this.track = new RunStats();
     this.powerClock = 0;
+    this.fx = new PowerFx();
     this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.look = hooks.getLook ? hooks.getLook() : {};
     this.time = 0;
@@ -97,6 +98,7 @@ export class Game {
     this.coast = 0;
     this.shake = 0;
     this.particles.clear();
+    this.fx.reset();
     this.track.reset(this.hooks.getPowerLevels ? this.hooks.getPowerLevels() : null);
     this.world.restart();
     this.spawner.reset(false);
@@ -187,7 +189,9 @@ export class Game {
     if (!track.waiting) return;
     const x = this.viewW + 40;
     for (const o of this.spawner.obstacles) if (o.x < x + PICKUP_CLEAR && o.x + o.w > x - PICKUP_CLEAR) return;
-    this.spawner.coins.push(new Pickup(track.waiting, x));
+    const pickup = new Pickup(track.waiting, x);
+    pickup.edge = this.viewW - 24;
+    this.spawner.coins.push(pickup);
     track.waiting = null;
   }
 
@@ -343,6 +347,7 @@ export class Game {
         c.taken = true;
         if (c.pk) {
           this.track.power.collect(c.pk);
+          this.fx.collect(c.pk, c.x, this.groundY - c.up, 17, c.pk === 'multiplier' ? `x${this.track.power.mult}` : '');
           this.particles.emit(c.x, this.groundY - c.up, 14, { s0: 60, s1: 220, l0: 0.3, l1: 0.6, z0: 2, z1: 5, color: POWERUPS[c.pk].colour });
           continue;
         }
@@ -380,6 +385,7 @@ export class Game {
       const h = dt / steps;
       for (let i = 0; i < steps; i++) this.tick(h);
       this.particles.update(dt);
+      this.fx.update(dt, this.track.power);
       this.shake = Math.max(0, this.shake - dt * 2.5);
       this.powerClock += dt;
       if (this.state === 'playing' && this.powerClock > 0.1) {
@@ -393,12 +399,17 @@ export class Game {
 
   drawAuras(ctx) {
     const power = this.track.power;
-    const cx = this.runner.x + 17;
-    const cy = this.runner.y - 24;
-    if (power.has('magnet')) drawMagnetAura(ctx, cx, cy, 52, this.time);
-    if (power.has('shield') || power.grace > 0) {
-      drawShieldAura(ctx, cx, cy, 36, this.time, power.grace > 0 ? 1 : power.left.shield / power.span.shield);
-    }
+    const runner = this.runner;
+    const slide = clamp(runner.vis, 0, 1);
+    const cx = runner.x + 17;
+    const cy = runner.y - 24 + slide * 7;
+    const magnet = this.fx.aura('magnet');
+    const shield = this.fx.aura('shield');
+    if (magnet) drawMagnetAura(ctx, cx, cy, 52 * magnet.scale, this.time, magnet.alpha);
+    if (!shield) return;
+    const left = shield.out ? 1 : power.left.shield / power.span.shield;
+    drawShieldAura(ctx, cx, cy, 36 * shield.scale, this.time, left, shield.alpha);
+    drawBreak(ctx, cx, cy, 36, POWERUPS.shield.colour, shield.out);
   }
 
   draw() {
@@ -415,5 +426,6 @@ export class Game {
       this.drawAuras(ctx);
     }
     this.particles.draw(ctx);
+    this.fx.draw(ctx);
   }
 }

@@ -26,7 +26,7 @@ export const POWERUPS = {
     id: 'multiplier',
     name: 'Score Multiplier',
     short: 'Score x2',
-    colour: '#a78bfa',
+    colour: '#f5a900',
     base: 8,
     perLevel: 2,
     blurb: 'Doubles the score you earn. Grab more to stack up to x5.'

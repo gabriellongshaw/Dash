@@ -11,7 +11,7 @@ import { audio } from '../core/audio.js';
 import { speedAt } from '../core/difficulty.js';
 import { POWERUPS } from '../core/powerups.js';
 import { RunStats } from './runstats.js';
-import { PICKUP_UP, drawMagnet3D, drawPickup3D, drawShield3D } from './pickups.js';
+import { PICKUP_UP, PowerFx, drawBreak, drawMagnet3D, drawPickup3D, drawShield3D } from './pickups.js';
 
 const STEP = 1 / 90;
 const HALF = 9;
@@ -53,6 +53,7 @@ export class ThirdPersonGame {
     this.particles = new Particles();
     this.track = new RunStats();
     this.powerClock = 0;
+    this.fx = new PowerFx();
     this.view = makeView();
     this.queue = [];
     this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -146,6 +147,7 @@ export class ThirdPersonGame {
     this.slideHeld = false;
     this.slideTimer = 0;
     this.particles.clear();
+    this.fx.reset();
     this.track.reset(this.hooks.getPowerLevels ? this.hooks.getPowerLevels() : null);
     this.world.restart();
     this.spawner.reset();
@@ -387,6 +389,7 @@ export class ThirdPersonGame {
       c.taken = true;
       if (c.pk) {
         this.track.power.collect(c.pk);
+        this.fx.collect(c.pk, this.viewW / 2 + c.x * this.scale(), this.feetY() - c.up * this.scale(), 18 * this.scale(), c.pk === 'multiplier' ? `x${this.track.power.mult}` : '');
         this.particles.emit(this.viewW / 2 + c.x * this.scale(), this.feetY() - c.up * this.scale(), 14, {
           s0: 60,
           s1: 220,
@@ -424,6 +427,7 @@ export class ThirdPersonGame {
       const h = dt / steps;
       for (let i = 0; i < steps; i++) this.tick(h);
       this.particles.update(dt);
+      this.fx.update(dt, this.track.power);
       this.appear = Math.min(1, this.appear + dt * 2.5);
       this.shake = Math.max(0, this.shake - dt * 2.5);
       this.flash = Math.max(0, this.flash - dt * 2);
@@ -449,6 +453,7 @@ export class ThirdPersonGame {
     v.x = 0;
     v.eye = this.baseEye;
     v.time = this.time;
+    v.back = this.back;
     v.scroll = this.scroll;
     this.paint();
     this.world.farX = 0;
@@ -476,6 +481,7 @@ export class ThirdPersonGame {
     v.fade = 1;
     drawRush(ctx, v, speed);
     this.particles.draw(ctx);
+    this.fx.draw(ctx);
     if (this.flash > 0) {
       ctx.globalAlpha = this.flash;
       ctx.fillStyle = this.palette.hazard;
@@ -512,11 +518,24 @@ export class ThirdPersonGame {
     ctx.scale(k, k);
     const lean = this.state === 'playing' ? clamp((this.lane * LANE_W - this.x) / (LANE_W * 0.6), -1, 1) : 0;
     const power = this.track.power;
-    const shielded = power.has('shield') || power.grace > 0;
-    const left = power.grace > 0 ? 1 : power.left.shield / power.span.shield;
+    const magnet = this.fx.aura('magnet');
+    const shield = this.fx.aura('shield');
+    const left = shield && !shield.out ? power.left.shield / power.span.shield : 1;
+    const runner = this.runner;
+    const slide = clamp(runner.vis, 0, 1);
+    const bob = 3 * Math.cos(runner.clock) ** 2 * (1 - clamp(runner.airK, 0, 1)) * (1 - slide);
+    const cy = -31 + slide * 12 - bob;
     const aura = front => {
-      if (power.has('magnet')) drawMagnet3D(ctx, 0, -31, 48, this.time, front);
-      if (shielded) drawShield3D(ctx, 0, -31, 46, this.time, left, front);
+      ctx.save();
+      ctx.translate(0, runner.y);
+      ctx.rotate(lean * 0.3);
+      if (magnet) drawMagnet3D(ctx, 0, cy, 48 * magnet.scale, this.time, front, magnet.alpha);
+      if (shield) {
+        const r = (46 - slide * 7) * shield.scale;
+        drawShield3D(ctx, 0, cy, r, this.time, left, front, shield.alpha);
+        if (front) drawBreak(ctx, 0, cy, 46, POWERUPS.shield.colour, shield.out);
+      }
+      ctx.restore();
     };
     aura(false);
     this.runner.drawBack(ctx, this.palette, speed, this.time, this.look, lean);
