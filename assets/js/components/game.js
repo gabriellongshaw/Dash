@@ -463,7 +463,7 @@ export class Game {
       this.runner.draw(ctx, this.palette, speed, this.time, this.look);
       this.drawAuras(ctx);
     } else this.drawCrash(ctx, speed);
-    this.pops.draw(ctx, this.palette, this.runner.x + 17, this.runner.y - 24);
+    this.pops.draw(ctx, this.palette);
     this.particles.draw(ctx);
     this.fx.draw(ctx);
   }
