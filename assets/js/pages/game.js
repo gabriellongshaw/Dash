@@ -125,7 +125,7 @@ document.addEventListener('DOMContentLoaded', () => {
         countTo($('over-best'), result.best, { duration: 850 });
         countTo($('over-coins'), result.coins, { duration: 700 });
         countTo($('over-distance'), result.meters, { duration: 850, suffix: ' m' });
-      }, 800);
+      }, third ? 1400 : 800);
     }
   });
 

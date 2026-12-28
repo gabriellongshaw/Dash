@@ -1,5 +1,7 @@
 import { Runner } from './runner.js';
-import { drawDaze, fallPose } from './fall.js';
+import { drawDaze } from './fall.js';
+import { Ragdoll } from './ragdoll.js';
+import { drawRagdoll } from './runnerback/ragdoll.js';
 import { CoinFx } from './coinfx.js';
 import { World } from './world.js';
 import { LaneSpawner, LANE_W } from './lanes.js';
@@ -44,6 +46,7 @@ const FAR_DENSITY = 2.2;
 const MAGNET_Z = 360;
 const MAGNET_PULL = 8;
 const PICKUP_CLEAR = 260;
+const DAZE_DELAY = 0.45;
 
 export class ThirdPersonGame {
   constructor(canvas, hooks) {
@@ -157,6 +160,7 @@ export class ThirdPersonGame {
     this.shake = 0;
     this.flash = 0;
     this.crash = 0;
+    this.doll = null;
     this.lane = 0;
     this.from = 0;
     this.wary = 0;
@@ -303,14 +307,35 @@ export class ThirdPersonGame {
     this.shake = this.reducedMotion ? 0 : 0.35;
   }
 
-  die() {
+  tumble(killer) {
+    const runner = this.runner;
+    const solid = o => ({ kind: o.kind, x0: o.x0, x1: o.x1, y0: o.y0, y1: o.kind === 'gate' ? 400 : o.y1, z0: o.z, z1: o.z + o.d });
+    const near = this.spawner.obstacles.filter(o => o.z < 160 && o.z + o.d > -160);
+    const boxes = near.map(solid);
+    const doll = new Ragdoll({
+      x: this.x,
+      y: Math.max(0, -runner.y),
+      rise: clamp(-runner.vy, -500, 260),
+      drift: clamp((this.lane * LANE_W - this.x) * 5, -170, 170),
+      phase: runner.clock,
+      sliding: runner.sliding,
+      air: !runner.grounded,
+      speed: this.speed,
+      killer: killer && boxes[near.indexOf(killer)]
+    }, boxes);
+    if (this.reducedMotion) doll.update(3);
+    return doll;
+  }
+
+  die(killer) {
     this.state = 'over';
     audio.sfx('hit');
+    this.doll = this.tumble(killer);
     this.runner.knockDown();
     this.crash = 0;
     this.thudded = false;
-    this.coast = this.speed;
-    this.shake = 0;
+    this.coast = 0;
+    this.shake = this.reducedMotion ? 0 : 0.45;
     this.flash = this.reducedMotion ? 0 : 0.2;
     try {
       navigator.vibrate?.(40);
@@ -333,9 +358,17 @@ export class ThirdPersonGame {
     });
   }
 
+  project(p) {
+    const v = this.view;
+    const z = Math.max(this.back * 0.4, this.back + p.z);
+    const s = v.F / z;
+    return { x: v.cx + (p.x - this.camPos) * s, y: v.hy + (this.baseEye - p.y) * s, s, depth: Math.hypot(z, this.baseEye - p.y) };
+  }
+
   thud() {
-    const k = this.scale();
-    this.particles.emit(this.viewW / 2 + (this.x - this.camPos) * k, this.feetY() + 14 * k, 14, {
+    const { head, hl } = this.doll.points;
+    const at = this.project({ x: (head.x + hl.x) / 2, y: 0, z: (head.z + hl.z) / 2 });
+    this.particles.emit(at.x, at.y, 14, {
       s0: 30,
       s1: 130,
       l0: 0.3,
@@ -346,62 +379,22 @@ export class ThirdPersonGame {
     });
   }
 
-  drawFallen(ctx, speed) {
-    const v = this.view;
-    const k = this.scale();
-    const pose = fallPose(this.reducedMotion ? 1 : this.crash);
-    const res = k * this.pxScale;
-    const W = 150;
-    const UP = 130;
-    const DOWN = 14;
-    const art = (this.art ||= document.createElement('canvas'));
-    art.width = Math.ceil(W * res);
-    art.height = Math.ceil((UP + DOWN) * res);
-    const a = art.getContext('2d');
-    a.setTransform(res, 0, 0, res, (W / 2) * res, UP * res);
-    this.runner.drawBack(a, this.palette, speed, this.time, this.look, 0);
-    const shade = (this.shadeArt ||= document.createElement('canvas'));
-    shade.width = art.width;
-    shade.height = art.height;
-    const d = shade.getContext('2d');
-    d.drawImage(art, 0, 0);
-    d.globalCompositeOperation = 'source-atop';
-    d.fillStyle = 'rgba(0,0,0,0.34)';
-    d.fillRect(0, 0, shade.width, shade.height);
-    const angle = pose.tip * 1.4;
-    const sin = Math.sin(angle);
-    const cos = Math.cos(angle);
-    const depth = v.F / k;
-    const near = depth - pose.back * 36;
-    const thick = 20 * sin;
-    const lift = pose.hop * 18 + sin * 2;
-    const at = (h, up = 0) => {
-      const z = near + h * sin;
-      const s = v.F / z;
-      return { s, x: v.cx + (this.x - this.camPos) * s, y: v.hy + (this.baseEye - h * cos - lift - up) * s };
-    };
+  drawFallen(ctx) {
+    const points = Object.values(this.doll.points);
     ctx.save();
-    ctx.fillStyle = 'rgba(0,0,0,0.26)';
-    const mid = near + 32 * sin;
-    const s = v.F / mid;
-    ctx.beginPath();
-    ctx.ellipse(v.cx + (this.x - this.camPos) * s, v.hy + this.baseEye * s, 25 * s, (6 + 34 * sin * (this.baseEye / mid)) * s, 0, 0, Math.PI * 2);
-    ctx.fill();
-    const step = 2;
-    const layers = Math.ceil(thick / 2);
-    for (let layer = 0; layer <= layers; layer++) {
-      const source = layer === layers ? art : shade;
-      const up = layers ? (thick * layer) / layers : 0;
-      for (let h = -DOWN; h < UP; h += step) {
-        const low = at(h, up);
-        const high = at(h + step, up);
-        const width = W * low.s;
-        ctx.drawImage(source, 0, (UP - h - step) * res, art.width, step * res, low.x - width / 2, high.y, width, low.y - high.y + 0.8);
-      }
+    for (const p of [this.doll.points.head, this.doll.points.sl, this.doll.points.sr, this.doll.points.hl, this.doll.points.hr, this.doll.points.fl, this.doll.points.fr]) {
+      const at = this.project({ x: p.x, y: 0, z: p.z });
+      ctx.globalAlpha = clamp(0.16 - p.y / 500, 0.03, 0.16);
+      ctx.fillStyle = '#000';
+      ctx.beginPath();
+      ctx.ellipse(at.x, at.y, 11 * at.s, 4.5 * at.s, 0, 0, Math.PI * 2);
+      ctx.fill();
     }
-    const head = at(46, thick);
-    drawDaze(ctx, head.x, head.y - 22 * head.s, 24 * head.s, this.time, this.crash);
     ctx.restore();
+    const head = drawRagdoll(ctx, this.doll, p => this.project(p), this.palette, this.time, this.look);
+    const top = Math.max(...points.map(p => p.y));
+    const crown = this.project({ x: this.doll.points.head.x, y: top + 20, z: this.doll.points.head.z });
+    drawDaze(ctx, head.x, Math.min(crown.y, head.y - 16 * head.s), 22 * head.s, this.time, this.crash - DAZE_DELAY);
   }
 
   scale() {
@@ -480,7 +473,7 @@ export class ThirdPersonGame {
           this.shieldBurst();
           continue;
         }
-        this.die();
+        this.die(o);
         return;
       }
     }
@@ -535,10 +528,8 @@ export class ThirdPersonGame {
       this.lean += (tilt - this.lean) * Math.min(1, LEAN_RATE * dt);
       if (this.state === 'over') {
         this.crash += dt;
-        this.runner.fall(dt);
-        const pose = fallPose(this.crash);
-        this.runner.airK = this.reducedMotion ? 0 : pose.flail;
-        if (pose.landed && !this.thudded) {
+        this.doll.update(dt);
+        if (this.doll.impact > 90 && !this.thudded) {
           this.thudded = true;
           this.thud();
         }
@@ -643,7 +634,7 @@ export class ThirdPersonGame {
 
   drawRunner(ctx, speed) {
     if (!this.runner.alive) {
-      this.drawFallen(ctx, speed);
+      this.drawFallen(ctx);
       return;
     }
     const v = this.view;

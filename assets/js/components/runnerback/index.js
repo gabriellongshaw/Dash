@@ -65,9 +65,11 @@ const SPECS = {
   'char:pumpkin': pumpkinSpec
 };
 
+export const specFor = char => ({ ...BASE, ...(SPECS[char] || SPECS['char:bot']) });
+
 export function drawRunnerBack(r, ctx, pal, speed, time, look = {}, lean = 0) {
   const c = skinColors(pal, look, time);
-  const spec = { ...BASE, ...(SPECS[look.char] || SPECS['char:bot']) };
+  const spec = specFor(look.char);
   const hat = !!look.hat && look.hat !== 'hat:none';
   const roll = clamp(r.vis, 0, 1.1);
   const air = clamp(r.airK, 0, 1) * (1 - Math.min(1, roll));
