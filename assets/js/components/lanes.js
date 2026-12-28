@@ -19,7 +19,9 @@ const COIN_GAP = 34;
 const CROWN = [0, 7, 10, 7, 0];
 const CROWN_GAP = 28;
 const JUMP_CROWN = 96;
-const WALL_CLEAR = 28;
+const WALL_CLEAR = 36;
+const WALL_LEAD = 60;
+const WALL_CROWN = [0, 4, 0];
 const COIN_UP = 24;
 const COIN_CHANCE = 0.4;
 const GUIDE_CHANCE = 0.3;
@@ -389,8 +391,9 @@ export class LaneSpawner {
     for (let i = 0; i < count; i++) this.coin(a, z + i * COIN_GAP, COIN_UP);
   }
 
-  crown(a, zc, base) {
-    CROWN.forEach((lift, i) => this.coin(a, zc + (i - 2) * CROWN_GAP, base + lift));
+  crown(a, zc, base, lifts = CROWN) {
+    const half = (lifts.length - 1) / 2;
+    lifts.forEach((lift, i) => this.coin(a, zc + (i - half) * CROWN_GAP, base + lift));
   }
 
   jumpCoins(a, zc) {
@@ -400,7 +403,7 @@ export class LaneSpawner {
 
   ladderCoins(a, zc) {
     if (Math.random() > COIN_CHANCE) return;
-    this.crown(a, zc, WALL_H + WALL_CLEAR);
+    this.crown(a, zc + WALL_LEAD, WALL_H + WALL_CLEAR, WALL_CROWN);
   }
 
   update(dt, speed, dist) {

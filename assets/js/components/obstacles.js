@@ -4,7 +4,9 @@ const SPIKE_W = 26;
 const CROWN = [0, 7, 10, 7, 0];
 const CROWN_GAP = 28;
 const JUMP_CROWN = 96;
-const WALL_CLEAR = 28;
+const WALL_CLEAR = 36;
+const WALL_LEAD = 60;
+const WALL_CROWN = [0, 4, 0];
 const SPIKE_H = 28;
 const GATE_W = 40;
 const GATE_CLEARANCE = 36;
@@ -764,8 +766,9 @@ export class Spawner {
     return HINTS[kind];
   }
 
-  crown(cx, base) {
-    CROWN.forEach((lift, i) => this.coins.push(new Coin(cx + (i - 2) * CROWN_GAP, base + lift)));
+  crown(cx, base, lifts = CROWN) {
+    const half = (lifts.length - 1) / 2;
+    lifts.forEach((lift, i) => this.coins.push(new Coin(cx + (i - half) * CROWN_GAP, base + lift)));
   }
 
   jumpCoins(cx) {
@@ -775,7 +778,7 @@ export class Spawner {
 
   ladderCoins(cx, wallH) {
     if (Math.random() > 0.85) return;
-    this.crown(cx, wallH + WALL_CLEAR);
+    this.crown(cx + WALL_LEAD, wallH + WALL_CLEAR, WALL_CROWN);
   }
 
   lowCoins(x, count) {
