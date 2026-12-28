@@ -193,11 +193,9 @@ export class Pickup {
     ctx.fill();
     ctx.restore();
     if (this.x > this.edge) return;
-    const leave = Math.max(0, Math.min(1, (this.x + 10) / 80));
-    if (leave <= 0) return;
     const y = g - this.up - bob;
     const grow = arrive(ctx, this, time, this.x, y, this.r);
-    drawBubble(ctx, this.pk, this.x, y, this.r * grow * leave, time, leave);
+    drawBubble(ctx, this.pk, this.x, y, this.r * grow, time);
   }
 }
 
@@ -289,16 +287,15 @@ export function drawPickup3D(ctx, v, c) {
   const gy = v.hy + v.eye * k;
   const fade = clamp((FAR - c.z) / 600, 0, 1) * v.fade;
   if (c.z > SHOW_Z && c.born === undefined) return;
-  const leave = clamp((c.z - v.back * 0.6) / (v.back * 0.4), 0, 1);
-  if (leave <= 0) return;
-  const grow = arrive(ctx, c, v.time, x, y, PICKUP_R * 1.15 * k) * leave;
+  if (c.z < v.back * 0.2) return;
+  const grow = arrive(ctx, c, v.time, x, y, PICKUP_R * 1.15 * k);
   const r = PICKUP_R * 1.15 * k * grow;
-  ctx.globalAlpha = fade * leave * 0.25;
+  ctx.globalAlpha = fade * 0.25;
   ctx.fillStyle = '#000';
   ctx.beginPath();
   ctx.ellipse(x, gy, r * 0.9, r * 0.3, 0, 0, Math.PI * 2);
   ctx.fill();
-  drawToken(ctx, c.pk, x, y, r, v.time + (c.ph || 0), fade * leave);
+  drawToken(ctx, c.pk, x, y, r, v.time + (c.ph || 0), fade);
   ctx.globalAlpha = 1;
 }
 
