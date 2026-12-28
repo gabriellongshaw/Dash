@@ -434,7 +434,8 @@ export class ThirdPersonGame {
     }
     for (const c of this.spawner.coins) {
       if (c.taken || Math.abs(c.z) > 22 || Math.abs(c.x - this.x) > LANE_W * 0.5) continue;
-      if (c.up < lo - 8 || c.up > hi + 8) continue;
+      const top = c.pk ? Math.max(hi, PICKUP_UP) : hi;
+      if (c.up < lo - 8 || c.up > top + 8) continue;
       c.taken = true;
       if (c.pk) {
         this.track.power.collect(c.pk);

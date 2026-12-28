@@ -10,7 +10,7 @@ import { speedAt } from '../core/difficulty.js';
 import { POWERUPS } from '../core/powerups.js';
 import { RunStats } from './runstats.js';
 import { drawStrip } from './roadside.js';
-import { Pickup, PowerFx, drawBreak, drawMagnetAura, drawShieldAura } from './pickups.js';
+import { PICKUP_R, Pickup, PowerFx, drawBreak, drawMagnetAura, drawShieldAura } from './pickups.js';
 
 const MAGNET_RANGE = 320;
 const MAGNET_PULL = 9;
@@ -364,7 +364,8 @@ export class Game {
     for (const c of this.spawner.coins) {
       if (c.taken) continue;
       const cb = { x: c.x - c.r, y: this.groundY - c.up - c.r, w: c.r * 2, h: c.r * 2 };
-      if (overlaps({ x: rb.x - 6, y: rb.y - 6, w: rb.w + 12, h: rb.h + 12 }, cb)) {
+      const extra = c.pk && runner.sliding ? PICKUP_R + 9 : 0;
+      if (overlaps({ x: rb.x - 6, y: rb.y - 6 - extra, w: rb.w + 12, h: rb.h + 12 + extra }, cb)) {
         c.taken = true;
         if (c.pk) {
           this.track.power.collect(c.pk);
