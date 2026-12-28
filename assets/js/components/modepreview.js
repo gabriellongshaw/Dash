@@ -159,7 +159,7 @@ export class ThirdPreview extends ThirdPersonGame {
       if (c.taken || Math.abs(c.z) > 22 || Math.abs(c.x - this.x) > LANE_W * 0.5) continue;
       if (c.up < lo - 8 || c.up > hi + 8) continue;
       c.taken = true;
-      this.particles.emit(this.viewW / 2 + (c.x - this.camX()) * this.scale(), this.feetY() - c.up * this.scale(), 8, {
+      this.particles.emit(this.viewW / 2 + c.x * this.scale(), this.feetY() - c.up * this.scale(), 8, {
         s0: 40, s1: 160, l0: 0.25, l1: 0.5, z0: 2, z1: 4, color: this.palette.coin
       });
     }

@@ -27,13 +27,8 @@ const FEET = 0.8;
 const BACK_SCALE = 0.9;
 const RUNNER_H = 340;
 const LANE_FIT = 0.3;
-const FOLLOW = 0.38;
-const CAM_RATE = 9;
-const LOOK = 0.6;
 const START_Z = 800;
 const FAR_DENSITY = 2.2;
-const ROLL_RATE = 7;
-const ROLL_MAX = 0.025;
 const MAGNET_Z = 360;
 const MAGNET_PULL = 8;
 const PICKUP_CLEAR = 260;
@@ -73,10 +68,7 @@ export class ThirdPersonGame {
     this.state = 'ready';
     this.lane = 0;
     this.x = 0;
-    this.camPos = 0;
-    this.roll = 0;
     this.baseEye = 112;
-    this.eye = 112;
     this.back = 300;
     this.slideHeld = false;
     this.slideTimer = 0;
@@ -104,7 +96,6 @@ export class ThirdPersonGame {
     const fit3 = Math.min(fit.viewH / RUNNER_H, (fit.viewW * LANE_FIT) / LANE_W);
     this.back = (v.F / fit3) * BACK_SCALE;
     this.baseEye = clamp(((FEET - HORIZON) * fit.viewH * this.back) / v.F, EYE_MIN, EYE_MAX);
-    this.eye = this.baseEye;
     this.spawner.cull = -this.back;
     this.spawner.spawnZ = FAR - this.back;
     this.world.resize(v.w, v.h, v.hy);
@@ -152,7 +143,6 @@ export class ThirdPersonGame {
     this.flash = 0;
     this.lane = 0;
     this.x = 0;
-    this.camPos = 0;
     this.slideHeld = false;
     this.slideTimer = 0;
     this.particles.clear();
@@ -258,7 +248,7 @@ export class ThirdPersonGame {
   }
 
   shieldBurst() {
-    this.particles.emit(this.viewW / 2 + (this.x - this.camX()) * this.scale(), this.feetY() - 40, 18, {
+    this.particles.emit(this.viewW / 2 + this.x * this.scale(), this.feetY() - 40, 18, {
       s0: 120,
       s1: 320,
       l0: 0.3,
@@ -277,7 +267,7 @@ export class ThirdPersonGame {
     this.coast = this.speed;
     this.shake = this.reducedMotion ? 0 : 1;
     this.flash = this.reducedMotion ? 0 : 0.6;
-    this.particles.emit(this.viewW / 2 + (this.x - this.camX()) * this.scale(), this.feetY() - 20, 28, {
+    this.particles.emit(this.viewW / 2 + this.x * this.scale(), this.feetY() - 20, 28, {
       s0: 120,
       s1: 420,
       l0: 0.5,
@@ -308,17 +298,13 @@ export class ThirdPersonGame {
     });
   }
 
-  camX() {
-    return this.camPos;
-  }
-
   scale() {
     return this.view.F / this.back;
   }
 
   feetY() {
     const v = this.view;
-    return v.hy + (this.eye * v.F) / this.back;
+    return v.hy + (this.baseEye * v.F) / this.back;
   }
 
   across(o) {
@@ -401,7 +387,7 @@ export class ThirdPersonGame {
       c.taken = true;
       if (c.pk) {
         this.track.power.collect(c.pk);
-        this.particles.emit(this.viewW / 2 + (c.x - this.camX()) * this.scale(), this.feetY() - c.up * this.scale(), 14, {
+        this.particles.emit(this.viewW / 2 + c.x * this.scale(), this.feetY() - c.up * this.scale(), 14, {
           s0: 60,
           s1: 220,
           l0: 0.3,
@@ -415,7 +401,7 @@ export class ThirdPersonGame {
       this.coins++;
       if (!runner.grounded) this.track.airCoins++;
       audio.sfx('coin');
-      this.particles.emit(this.viewW / 2 + (c.x - this.camX()) * this.scale(), this.feetY() - c.up * this.scale(), 8, {
+      this.particles.emit(this.viewW / 2 + c.x * this.scale(), this.feetY() - c.up * this.scale(), 8, {
         s0: 40,
         s1: 160,
         l0: 0.25,
@@ -446,12 +432,6 @@ export class ThirdPersonGame {
         this.powerClock = 0;
         this.emitPower();
       }
-      const runner = this.runner;
-      this.camPos += (this.x * LOOK - this.camPos) * Math.min(1, CAM_RATE * dt);
-      const bank = this.state === 'playing' ? clamp((this.lane * LANE_W - this.x) / LANE_W, -1, 1) : 0;
-      this.roll += (bank - this.roll) * Math.min(1, ROLL_RATE * dt);
-      const target = this.baseEye + Math.max(0, -runner.y) * FOLLOW;
-      this.eye += (target - this.eye) * Math.min(1, 10 * dt);
     }
     this.draw();
     requestAnimationFrame(this.frame);
@@ -461,18 +441,13 @@ export class ThirdPersonGame {
     const ctx = this.ctx;
     const v = this.view;
     ctx.setTransform(this.pxScale, 0, 0, this.pxScale, 0, 0);
-    if (!this.reducedMotion && Math.abs(this.roll) > 0.001) {
-      ctx.translate(v.cx, v.h * 0.8);
-      ctx.rotate(-this.roll * ROLL_MAX);
-      ctx.translate(-v.cx, -v.h * 0.8);
-    }
     if (this.shake > 0) {
       ctx.translate((Math.random() - 0.5) * this.shake * 10, (Math.random() - 0.5) * this.shake * 10);
     }
     const speed = this.state === 'over' ? this.coast : this.state === 'ready' ? 150 : this.speed;
     v.p = this.world.p;
-    v.x = this.camX();
-    v.eye = this.eye;
+    v.x = 0;
+    v.eye = this.baseEye;
     v.time = this.time;
     v.scroll = this.scroll;
     this.paint();
@@ -486,8 +461,7 @@ export class ThirdPersonGame {
     queue.length = 0;
     for (const o of list) queue.push(o);
     for (const c of coins) if (!c.taken) queue.push(c);
-    const camX = this.camX();
-    const lateral = item => (item.x0 === undefined ? 0 : Math.abs((item.x0 + item.x1) / 2 - camX));
+    const lateral = item => (item.x0 === undefined ? 0 : Math.abs((item.x0 + item.x1) / 2));
     queue.sort((a, b) => b.z - a.z || lateral(b) - lateral(a));
     const behind = [];
     for (const item of queue) {
@@ -523,7 +497,7 @@ export class ThirdPersonGame {
     if (!this.runner.alive) return;
     const v = this.view;
     const k = this.scale();
-    const x = v.cx + (this.x - this.camX()) * k;
+    const x = v.cx + this.x * k;
     const y = this.feetY();
     const lift = Math.max(0, -this.runner.y);
     ctx.save();
