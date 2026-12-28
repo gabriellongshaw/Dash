@@ -1,12 +1,12 @@
 import { pick, rand, randInt } from '../core/utils.js';
+import { BASE_SPEED, BODY_LIFT, jumpHeight, jumpTime } from './runner.js';
 
 const SPIKE_W = 26;
-const CROWN = [0, 7, 10, 7, 0];
-const CROWN_GAP = 28;
-const JUMP_CROWN = 96;
-const WALL_CLEAR = 36;
+const ARC_COINS = 6;
+const WALL_GAP = 22;
+const WALL_CLEAR = 44;
 const WALL_LEAD = 60;
-const WALL_CROWN = [0, 4, 0];
+const WALL_CROWN = [-29, -7, 0, -7, -29];
 const SPIKE_H = 28;
 const GATE_W = 40;
 const GATE_CLEARANCE = 36;
@@ -765,14 +765,18 @@ export class Spawner {
     return HINTS[kind];
   }
 
-  crown(cx, base, lifts = CROWN) {
+  crown(cx, base, lifts) {
     const half = (lifts.length - 1) / 2;
-    lifts.forEach((lift, i) => this.coins.push(new Coin(cx + (i - half) * CROWN_GAP, base + lift)));
+    lifts.forEach((lift, i) => this.coins.push(new Coin(cx + (i - half) * WALL_GAP, base + lift)));
   }
 
   jumpCoins(cx) {
     if (Math.random() > 0.85) return;
-    this.crown(cx, JUMP_CROWN);
+    const T = jumpTime();
+    for (let i = 0; i < ARC_COINS; i++) {
+      const t = T * (0.1 + (0.8 * i) / (ARC_COINS - 1));
+      this.coins.push(new Coin(cx + BASE_SPEED * (t - T / 2), BODY_LIFT + jumpHeight(t)));
+    }
   }
 
   ladderCoins(cx, wallH) {
