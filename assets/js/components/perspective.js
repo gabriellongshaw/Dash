@@ -7,8 +7,8 @@ import { shade } from './textures.js';
 export const NEAR = 8;
 export const FAR = 2800;
 const SAW_TEETH = 11;
-const SAW_YAW = 0.34;
-const SAW_WOBBLE = 0.13;
+const SAW_SWING = 0.45;
+const SAW_STILL = 0.3;
 
 const FADE = 1100;
 const PROP_FADE = 1100;
@@ -584,17 +584,17 @@ function sawProfile(radius, turn) {
 
 function disc(ctx, v, o, radius) {
   const m = (o.x0 + o.x1) / 2;
-  const sway = v.reduced ? 0 : Math.sin(o.spin * 0.6) * SAW_WOBBLE;
-  const hub = { x: m, y: radius, z: o.z + o.d / 2, yaw: (m >= v.x ? -SAW_YAW : SAW_YAW) + sway };
+  const yaw = v.reduced ? (m >= v.x ? -SAW_STILL : SAW_STILL) : Math.sin(o.spin * 0.5) * SAW_SWING;
+  const hub = { x: m, y: radius, z: o.z + o.d / 2, yaw };
   if (hub.z - radius <= NEAR) return;
   const pal = v.pal;
   const night = v.night;
   const profile = sawProfile(radius, o.spin);
-  const near = wheel(ctx, v, hub, -2, 2, profile, {
+  const near = wheel(ctx, v, hub, -3, 3, profile, {
     cap: tone('#dce4ee', night),
     edge: tone('#56657a', night),
     line: Math.max(1, (v.F / hub.z) * 0.9),
-    side: () => tone('#8d9bb0', night),
+    side: i => tone(['#8d9bb0', '#e8eef5', '#56657a'][i % 3], night),
     light: i => overhead(profile[i][1])
   });
   const face = near + Math.sign(near) * 0.4;
