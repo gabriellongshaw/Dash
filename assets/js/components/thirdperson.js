@@ -1,5 +1,6 @@
 import { Runner } from './runner.js';
 import { drawDaze, fallPose } from './fall.js';
+import { CoinFx } from './coinfx.js';
 import { World } from './world.js';
 import { LaneSpawner, LANE_W } from './lanes.js';
 import { Particles } from './particles.js';
@@ -61,6 +62,7 @@ export class ThirdPersonGame {
     this.runner.scaleTempo = false;
     this.spawner = new LaneSpawner();
     this.particles = new Particles();
+    this.pops = new CoinFx();
     this.track = new RunStats();
     this.powerClock = 0;
     this.fx = new PowerFx();
@@ -163,6 +165,7 @@ export class ThirdPersonGame {
     this.slideHeld = false;
     this.slideTimer = 0;
     this.particles.clear();
+    this.pops.clear();
     this.fx.reset();
     this.track.reset(this.hooks.getPowerLevels ? this.hooks.getPowerLevels() : null);
     this.world.restart();
@@ -503,15 +506,8 @@ export class ThirdPersonGame {
       this.coins++;
       if (!runner.grounded) this.track.airCoins++;
       audio.sfx('coin');
-      this.particles.emit(this.viewW / 2 + (c.x - this.camPos) * this.scale(), this.feetY() - c.up * this.scale(), 8, {
-        s0: 40,
-        s1: 160,
-        l0: 0.25,
-        l1: 0.5,
-        z0: 2,
-        z1: 4,
-        color: this.palette.coin
-      });
+      const k = this.view.F / (this.back + c.z);
+      this.pops.add(this.view.cx + (c.x - this.camPos) * k, this.view.hy + (this.baseEye - c.up) * k, 13 * k);
     }
     this.handlePowerEvents();
     this.emitScore();
@@ -527,6 +523,7 @@ export class ThirdPersonGame {
       for (let i = 0; i < steps; i++) this.tick(h);
       this.camPos += (this.x * LOOK - this.camPos) * Math.min(1, CAM_RATE * dt);
       this.particles.update(dt);
+      this.pops.update(dt);
       if (this.state === 'over') {
         this.crash += dt;
         this.runner.fall(dt);
@@ -590,6 +587,7 @@ export class ThirdPersonGame {
     for (const item of behind) this.place(ctx, item);
     v.fade = 1;
     drawRush(ctx, v, speed);
+    this.pops.draw(ctx, this.palette, v.cx + (this.x - this.camPos) * this.scale(), this.feetY() + (this.runner.y - 30) * this.scale());
     this.particles.draw(ctx);
     this.fx.draw(ctx);
     if (this.state !== 'over' && this.wary > 0) this.drawWarning(ctx);

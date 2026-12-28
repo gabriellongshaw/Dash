@@ -1,5 +1,6 @@
 import { Runner } from './runner.js';
 import { drawDaze, fallPose } from './fall.js';
+import { CoinFx } from './coinfx.js';
 import { World } from './world.js';
 import { Spawner } from './obstacles.js';
 import { Particles } from './particles.js';
@@ -37,6 +38,7 @@ export class Game {
     this.runner.scaleTempo = false;
     this.spawner = new Spawner();
     this.particles = new Particles();
+    this.pops = new CoinFx();
     this.track = new RunStats();
     this.powerClock = 0;
     this.fx = new PowerFx();
@@ -102,6 +104,7 @@ export class Game {
     this.shake = 0;
     this.crash = 0;
     this.particles.clear();
+    this.pops.clear();
     this.fx.reset();
     this.track.reset(this.hooks.getPowerLevels ? this.hooks.getPowerLevels() : null);
     this.world.restart();
@@ -358,15 +361,7 @@ export class Game {
         this.coins++;
         if (!runner.grounded) this.track.airCoins++;
         audio.sfx('coin');
-        this.particles.emit(c.x, this.groundY - c.up, 8, {
-          s0: 40,
-          s1: 160,
-          l0: 0.25,
-          l1: 0.5,
-          z0: 2,
-          z1: 4,
-          color: this.palette.coin
-        });
+        this.pops.add(c.x, this.groundY - c.up, c.r);
       }
     }
     this.handlePowerEvents();
@@ -389,6 +384,7 @@ export class Game {
       const h = dt / steps;
       for (let i = 0; i < steps; i++) this.tick(h);
       this.particles.update(dt);
+      this.pops.update(dt);
       if (this.state === 'over') {
         this.crash += dt;
         this.runner.fall(dt);
@@ -467,6 +463,7 @@ export class Game {
       this.runner.draw(ctx, this.palette, speed, this.time, this.look);
       this.drawAuras(ctx);
     } else this.drawCrash(ctx, speed);
+    this.pops.draw(ctx, this.palette, this.runner.x + 17, this.runner.y - 24);
     this.particles.draw(ctx);
     this.fx.draw(ctx);
   }
