@@ -1,5 +1,5 @@
 import { clamp, pick, rand, randInt } from '../core/utils.js';
-import { BASE_SPEED, BODY_LIFT, jumpHeight, jumpTime } from './runner.js';
+import { BASE_SPEED, BODY_LIFT, jumpHeight, jumpReach, jumpTime } from './runner.js';
 import { spacingOf, tierOf } from './obstacles.js';
 
 export const LANE_W = 82;
@@ -391,14 +391,14 @@ export class LaneSpawner {
     const n = 6;
     for (let i = 0; i < n; i++) {
       const t = T * (0.1 + (0.8 * i) / (n - 1));
-      this.coin(a, zc + speed * T * (t / T - 0.5), BODY_LIFT + jumpHeight(t));
+      this.coin(a, zc + jumpReach(speed) * (t / T - 0.5), BODY_LIFT + jumpHeight(t));
     }
   }
 
   ladderCoins(a, zc, speed) {
     if (Math.random() > COIN_CHANCE) return;
     const n = 6;
-    const span = speed * jumpTime() * 1.3;
+    const span = jumpReach(speed) * 1.3;
     const peak = WALL_H + 34;
     for (let i = 0; i < n; i++) {
       const t = i / (n - 1);

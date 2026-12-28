@@ -1,5 +1,5 @@
 import { pick, rand, randInt } from '../core/utils.js';
-import { BODY_LIFT, jumpHeight, jumpTime } from './runner.js';
+import { BODY_LIFT, jumpHeight, jumpReach, jumpTime } from './runner.js';
 
 const SPIKE_W = 26;
 const SPIKE_H = 28;
@@ -767,14 +767,14 @@ export class Spawner {
     const n = 6;
     for (let i = 0; i < n; i++) {
       const t = T * (0.1 + (0.8 * i) / (n - 1));
-      this.coins.push(new Coin(cx + speed * T * (t / T - 0.5), BODY_LIFT + jumpHeight(t)));
+      this.coins.push(new Coin(cx + jumpReach(speed) * (t / T - 0.5), BODY_LIFT + jumpHeight(t)));
     }
   }
 
   ladderCoins(cx, speed, wallH) {
     if (Math.random() > 0.85) return;
     const n = 6;
-    const span = speed * 0.7;
+    const span = jumpReach(speed) * 1.3;
     const peak = wallH + 34;
     for (let i = 0; i < n; i++) {
       const t = i / (n - 1);
