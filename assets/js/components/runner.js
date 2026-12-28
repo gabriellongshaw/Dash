@@ -10,6 +10,7 @@ export const BODY_LIFT = 22;
 export const BASE_SPEED = 300;
 const MAX_TEMPO = 2.4;
 const FAST_FALL = 2.4;
+const DROP_SPEED = 750;
 const BUFFER_TIME = 0.18;
 const MIN_SLIDE = 0.4;
 const POSE_RATE = 34;
@@ -105,6 +106,10 @@ export class Runner {
     if (this.y >= this.groundY) return;
     this.vy += FALL_GRAVITY * dt;
     this.y = Math.min(this.groundY, this.y + this.vy * dt);
+  }
+
+  drop() {
+    if (!this.grounded) this.vy = Math.max(this.vy, DROP_SPEED);
   }
 
   setSlide(down) {

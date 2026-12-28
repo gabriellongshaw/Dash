@@ -157,6 +157,7 @@ export class Game {
   }
 
   slide(down) {
+    if (down && this.state === 'playing') this.runner.drop();
     if (this.state === 'playing' || this.state === 'ready') this.runner.setSlide(down);
   }
 

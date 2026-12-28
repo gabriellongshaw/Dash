@@ -209,6 +209,7 @@ export class ThirdPersonGame {
 
   slide(down, timed = false) {
     if (this.state !== 'playing' && this.state !== 'ready') return;
+    if (down) this.runner.drop();
     if (timed) this.slideTimer = SLIDE_TIME;
     else this.slideHeld = down;
   }
