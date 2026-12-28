@@ -1,4 +1,4 @@
-import { Runner } from './runner.js';
+import { CRASH_TIME, Runner } from './runner.js';
 import { World } from './world.js';
 import { Spawner } from './obstacles.js';
 import { Particles } from './particles.js';
@@ -16,6 +16,7 @@ const MAGNET_PULL = 9;
 const PICKUP_CLEAR = 90;
 
 const STEP = 1 / 90;
+const SOFT = 4;
 
 export class Game {
   constructor(canvas, hooks) {
@@ -97,6 +98,7 @@ export class Game {
     this.speed = speedAt(0);
     this.coast = 0;
     this.shake = 0;
+    this.crash = 0;
     this.particles.clear();
     this.fx.reset();
     this.track.reset(this.hooks.getPowerLevels ? this.hooks.getPowerLevels() : null);
@@ -110,6 +112,7 @@ export class Game {
   start() {
     this.reset();
     this.spawner.reset(this.hooks.hints ? this.hooks.hints() : false);
+    if (!this.spawner.hints) this.spawner.fill(speedAt(0), this.viewW);
     this.state = 'playing';
     this.emitPower(true);
   }
@@ -241,6 +244,7 @@ export class Game {
     this.state = 'over';
     audio.sfx('hit');
     this.runner.alive = false;
+    this.crash = 0;
     this.coast = this.speed;
     this.shake = this.reducedMotion ? 0 : 1;
     const cx = this.runner.x + 17;
@@ -323,7 +327,7 @@ export class Game {
     for (const o of this.spawner.obstacles) {
       if (o.neutral) continue;
       if (o.kind === 'drone' && runner.sliding && o.x < rb.x + rb.w && o.x + o.w > rb.x) o.slidUnder = true;
-      if (overlaps(rb, o.box(this.groundY))) {
+      if (overlaps({ x: rb.x + SOFT, y: rb.y + 3, w: rb.w - SOFT * 2, h: rb.h - 5 }, o.box(this.groundY))) {
         if (this.track.power.absorb()) {
           o.neutral = true;
           this.shieldBurst();
@@ -385,6 +389,7 @@ export class Game {
       const h = dt / steps;
       for (let i = 0; i < steps; i++) this.tick(h);
       this.particles.update(dt);
+      if (this.state === 'over') this.crash += dt;
       this.fx.update(dt, this.track.power);
       this.shake = Math.max(0, this.shake - dt * 2.5);
       this.powerClock += dt;
@@ -395,6 +400,20 @@ export class Game {
     }
     this.draw();
     requestAnimationFrame(this.frame);
+  }
+
+  drawCrash(ctx, speed) {
+    const down = this.crash / CRASH_TIME;
+    const x = this.runner.x + 17;
+    const y = this.runner.y - 23;
+    ctx.save();
+    ctx.translate(x, y - (this.reducedMotion ? 0 : Math.sin(down * Math.PI) * 60));
+    if (!this.reducedMotion) ctx.rotate(-down * Math.PI * 1.8);
+    ctx.scale(1 - down * 0.45, 1 - down * 0.45);
+    ctx.translate(-x, -y);
+    ctx.globalAlpha = 1 - down * down * down;
+    this.runner.draw(ctx, this.palette, speed, this.time, this.look);
+    ctx.restore();
   }
 
   drawAuras(ctx) {
@@ -424,7 +443,7 @@ export class Game {
     if (this.runner.alive) {
       this.runner.draw(ctx, this.palette, speed, this.time, this.look);
       this.drawAuras(ctx);
-    }
+    } else if (this.crash < CRASH_TIME) this.drawCrash(ctx, speed);
     this.particles.draw(ctx);
     this.fx.draw(ctx);
   }

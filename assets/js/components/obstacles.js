@@ -804,12 +804,22 @@ export class Spawner {
     if (this.travel >= this.nextAt) this.spawn(speed, dist, viewW);
   }
 
+  fill(speed, viewW) {
+    let x = Math.max(560, viewW * 0.8);
+    for (let i = 0; x < viewW + 60; i++) {
+      const width = builders[i % 2 ? 'coins' : 'crate'](this, x, speed);
+      x += width + speed * 1.15;
+    }
+    this.travel = 0;
+    this.nextAt = x - viewW - 60;
+  }
+
   spawn(speed, dist, viewW) {
     const tier = tierOf(dist);
     const kind = this.intro.length ? this.intro.shift() : pick(POOLS[tier]);
     const width = builders[kind](this, viewW + 60, speed);
     this.travel = 0;
-    this.nextAt = width + speed * rand(0.8, 1.25) * spacingOf(dist) + 90;
+    this.nextAt = width + speed * rand(0.8, 1.25) * spacingOf(dist) * (tier ? 1 : 0.85) + 90;
   }
 
   draw(ctx, p, g, time, viewW) {

@@ -11,12 +11,14 @@ export const BASE_SPEED = 300;
 const MAX_TEMPO = 2.4;
 const FAST_FALL = 2.4;
 const BUFFER_TIME = 0.18;
-const MIN_SLIDE = 0.11;
+const MIN_SLIDE = 0.4;
 const POSE_RATE = 34;
 const SPRING_K = 520;
 const SPRING_D = 27;
 const FLIP_TIME = 0.42;
 const COYOTE = 0.08;
+
+export const CRASH_TIME = 0.75;
 
 export const jumpTime = () => (2 * JUMP_SPEED) / GRAVITY;
 export const tempoAt = speed => Math.min(MAX_TEMPO, Math.max(1, speed / BASE_SPEED));

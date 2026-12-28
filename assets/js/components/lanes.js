@@ -281,6 +281,14 @@ const builders = {
     }
     return at;
   },
+  parked(s, z) {
+    const a = pick([-1, 1]);
+    const d = randInt(260, 380);
+    s.add(piece('train', a, a, 0, TRAIN_H, d, { half: TRAIN_HALF }), z);
+    const open = pick([0, -a]);
+    for (let i = 0; i < Math.floor(d / COIN_GAP); i++) s.coin(open, z + i * COIN_GAP, COIN_UP);
+    return d;
+  },
   train(s, z) {
     const a = lane();
     const d = randInt(240, 420);
@@ -334,7 +342,7 @@ function missile(a) {
 }
 
 const POOLS = [
-  ['crate', 'crate', 'crate', 'pair', 'spikes', 'spikes', 'gate', 'gate', 'wall', 'drone', 'barrier', 'coins', 'snake'],
+  ['crate', 'crate', 'crate', 'pair', 'spikes', 'spikes', 'gate', 'gate', 'wall', 'drone', 'barrier', 'coins', 'snake', 'train', 'train', 'train'],
   ['crate', 'crate', 'pair', 'pair', 'spikes', 'spikes', 'gate', 'gate', 'gate', 'wall', 'wall', 'drone', 'drone', 'combo', 'droneCrate', 'barrier', 'coins', 'train', 'snake'],
   ['crate', 'pair', 'spikes', 'gate', 'gate', 'wall', 'wall', 'double', 'drone', 'bobDrone', 'combo', 'combo', 'wallGate', 'wallGate', 'droneCrate', 'crateDrone', 'triple', 'roller', 'saw', 'saw', 'coins', 'train', 'trainPair', 'snake'],
   ['pair', 'spikes', 'wideSpikes', 'gate', 'gate', 'wall', 'wall', 'double', 'bobDrone', 'bobDrone', 'combo', 'wallGate', 'wallGate', 'droneCrate', 'crateDrone', 'wallDrone', 'spikeDrone', 'triple', 'triple', 'roller', 'roller', 'saw', 'saw', 'missile', 'missile', 'field', 'coins', 'train', 'trainPair', 'snake'],
@@ -343,6 +351,8 @@ const POOLS = [
   ['wideSpikes', 'bobDrone', 'wallGate', 'wallDrone', 'spikeDrone', 'triple', 'gauntlet', 'gauntlet', 'marathon', 'marathon', 'missile', 'sawPair', 'sawGate', 'fieldGate', 'fieldDrone', 'missileCrate', 'missileSpikes', 'train', 'trainPair'],
   ['wallDrone', 'spikeDrone', 'triple', 'gauntlet', 'marathon', 'marathon', 'marathon', 'sawPair', 'sawGate', 'fieldGate', 'fieldDrone', 'missileCrate', 'missileSpikes', 'train', 'trainPair']
 ];
+
+const OPENING = ['parked', 'crate', 'parked', 'gate', 'parked', 'spikes', 'parked', 'pair', 'parked'];
 
 export class LaneSpawner {
   constructor() {
@@ -446,6 +456,16 @@ export class LaneSpawner {
       }
     }
     return push;
+  }
+
+  fill(speed, from) {
+    let z = from;
+    for (let i = 0; z < this.spawnZ; i++) {
+      const width = builders[OPENING[i % OPENING.length]](this, z, speed);
+      z += width + rand(300, 370);
+    }
+    this.travel = 0;
+    this.nextAt = z - this.spawnZ;
   }
 
   spawn(speed, dist, z) {
