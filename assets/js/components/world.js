@@ -78,6 +78,7 @@ export class World {
     this.theme = theme;
     this.colors = prepare(theme);
     this.far = buildFar(theme.scenery, theme.seed, this.dense);
+    this.distant = buildFar(theme.scenery, theme.seed + 11, this.dense);
     this.offset = dark ? 0.5 : 0;
     this.key = -1;
     this.seedMotes();
@@ -87,6 +88,7 @@ export class World {
   setDensity(dense) {
     this.dense = dense;
     this.far = buildFar(this.theme.scenery, this.theme.seed, dense);
+    this.distant = buildFar(this.theme.scenery, this.theme.seed + 11, dense);
   }
 
   restart() {
@@ -225,13 +227,26 @@ export class World {
     }
   }
 
-  drawFar(ctx) {
+  drawDistant(ctx) {
+    const near = this.p;
+    const tint = toCss(mixColor(parseColor(near.far), parseColor(near.skyBottom), 0.58));
+    ctx.save();
+    ctx.translate(0, this.g);
+    ctx.scale(1, this.theme.scenery === 'orbs' ? 1 : 1.28);
+    ctx.translate(0, -this.g);
+    this.p = { ...near, far: tint, cap: tint, glow: tint };
+    this.drawFar(ctx, this.distant, this.farX * 0.5 + PERIOD * 0.37);
+    this.p = near;
+    ctx.restore();
+  }
+
+  drawFar(ctx, list = this.far, scroll = this.farX) {
     const { w, g, p } = this;
     const scenery = this.theme.scenery;
     const glowAlpha = clamp((this.s - 0.2) / 0.5, 0, 1) * 0.8 + 0.15;
-    const offset = this.farX % PERIOD;
+    const offset = scroll % PERIOD;
     for (let base = -offset; base < w; base += PERIOD) {
-      for (const b of this.far) {
+      for (const b of list) {
         const x = base + b.x;
         if (x > w) break;
         if (x + b.w < 0) continue;
@@ -384,6 +399,27 @@ export class World {
     }
   }
 
+  drawBirds(ctx) {
+    const { w, g, p } = this;
+    ctx.save();
+    ctx.strokeStyle = p.far;
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    ctx.globalAlpha = 0.8 * (1 - this.s / 0.4);
+    const x0 = w + 60 - ((this.clock * 22) % (w + 360));
+    for (let i = 0; i < 4; i++) {
+      const x = x0 + i * 24 + (i % 2) * 9;
+      const y = g * 0.2 + ((i * 13) % 27) + Math.sin(this.clock * 1.3 + i) * 3;
+      const flap = Math.sin(this.clock * 7 + i * 1.7) * 3.5;
+      ctx.beginPath();
+      ctx.moveTo(x - 7, y - flap);
+      ctx.quadraticCurveTo(x - 3, y - 3, x, y);
+      ctx.quadraticCurveTo(x + 3, y - 3, x + 7, y - flap);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   draw(ctx, speed) {
     const { w, h, g, p, s } = this;
     const theme = this.theme;
@@ -425,6 +461,12 @@ export class World {
     }
 
     const sunY = g * (0.3 + 0.06 * s);
+    const halo = ctx.createRadialGradient(w * 0.8, sunY, 30, w * 0.8, sunY, 170);
+    const rgb = parseColor(p.sun).slice(0, 3).join(',');
+    halo.addColorStop(0, `rgba(${rgb},0.4)`);
+    halo.addColorStop(1, `rgba(${rgb},0)`);
+    ctx.fillStyle = halo;
+    ctx.fillRect(w * 0.8 - 170, sunY - 170, 340, 340);
     ctx.fillStyle = p.sun;
     ctx.globalAlpha = 0.85;
     ctx.beginPath();
@@ -443,11 +485,16 @@ export class World {
     ctx.fillStyle = p.cloud;
     ctx.beginPath();
     for (const c of this.clouds) {
-      ctx.roundRect(c.x, c.y, 80 * c.s, 18 * c.s, 9 * c.s);
-      ctx.roundRect(c.x + 16 * c.s, c.y - 10 * c.s, 44 * c.s, 20 * c.s, 10 * c.s);
+      ctx.roundRect(c.x, c.y, 92 * c.s, 18 * c.s, 9 * c.s);
+      for (const [dx, dy, r] of [[24, 2, 13], [46, -4, 18], [68, 3, 12]]) {
+        ctx.moveTo(c.x + (dx + r) * c.s, c.y + dy * c.s);
+        ctx.arc(c.x + dx * c.s, c.y + dy * c.s, r * c.s, 0, Math.PI * 2);
+      }
     }
     ctx.fill();
 
+    if (s < 0.4 && !theme.starsAlways) this.drawBirds(ctx);
+    this.drawDistant(ctx);
     this.drawFar(ctx);
 
     const [base, a1, a2, f1, f2] = theme.hills;

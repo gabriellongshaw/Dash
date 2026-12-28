@@ -22,6 +22,10 @@ const PROP_ROWS = [
   { off: 290, gap: 200, salt: 733 }
 ];
 const COVER_ROW = { gap: 52, salt: 4177 };
+const ARCH_GAP = 1500;
+const ARCH_Y = 400;
+const ARCH_X = ROAD_HALF + 30;
+const FLAGS = ['#f43f5e', '#facc15', '#38bdf8', '#34d399', '#f8fafc'];
 const STRIPE = 100;
 const DASH = 60;
 
@@ -289,6 +293,8 @@ export function drawRoad(ctx, v) {
   ground(ctx, v, -ROAD_HALF - 4, -ROAD_HALF, NEAR, ROAD_FAR);
   ground(ctx, v, ROAD_HALF, ROAD_HALF + 4, NEAR, ROAD_FAR);
   ctx.globalAlpha = 1;
+  if (style === 'tiles') rails(ctx, v);
+  if (style !== 'glow') curbs(ctx, v);
 
   const hazeH = (v.eye * v.F) / 700;
   const haze = ctx.createLinearGradient(0, hy, 0, hy + hazeH);
@@ -347,10 +353,16 @@ export function drawRoad(ctx, v) {
       }
     }
   }
+  const first = ARCH_GAP - (v.scroll % ARCH_GAP);
+  for (let z = first; z < FAR; z += ARCH_GAP) if (z > 260) list.push({ z, arch: true });
   list.sort((a, b) => b.z - a.z);
   for (const it of list) {
     o.r = ((it.hsh >>> 8) % 1000) / 1000;
     ctx.globalAlpha = clamp((FAR - it.z) / PROP_FADE, 0, 1);
+    if (it.arch) {
+      arch(ctx, v, it.z);
+      continue;
+    }
     if (it.tall) {
       o.c = it.entry[1][Math.floor(o.r * 997) % it.entry[1].length];
       tower(ctx, v, it, o);
@@ -364,6 +376,49 @@ export function drawRoad(ctx, v) {
     ctx.restore();
   }
   ctx.globalAlpha = 1;
+}
+
+function rails(ctx, v) {
+  for (let a = -1; a <= 1; a++) {
+    for (const side of [-1, 1]) {
+      const x = a * LANE_W + side * LANE_W * 0.2;
+      ctx.fillStyle = 'rgba(0,0,0,0.42)';
+      ground(ctx, v, x - 3.4, x + 3.4, NEAR, ROAD_FAR);
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      ground(ctx, v, x - 1.4, x + 1.4, NEAR, ROAD_FAR);
+    }
+  }
+}
+
+function curbs(ctx, v) {
+  bands(ctx, v, 84, 42, (za, zb) => {
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    ground(ctx, v, -ROAD_HALF - 8, -ROAD_HALF, za, zb);
+    ground(ctx, v, ROAD_HALF, ROAD_HALF + 8, za, zb);
+  });
+}
+
+function arch(ctx, v, z) {
+  const night = v.night;
+  const paint = { front: tone('#64748b', night), side: tone('#334155', night), top: tone('#94a3b8', night) };
+  for (const side of [-1, 1]) box(ctx, v, paint, side * ARCH_X - 7, side * ARCH_X + 7, 0, ARCH_Y, z - 7, z + 7);
+  box(ctx, v, paint, -ARCH_X - 7, ARCH_X + 7, ARCH_Y, ARCH_Y + 20, z - 7, z + 7);
+  const k = v.F / z;
+  const at = (x, y) => [v.cx + (x - v.x) * k, v.hy + (v.eye - y) * k];
+  const count = 11;
+  const step = (ARCH_X * 2) / count;
+  const sag = x => ARCH_Y - 4 - (1 - (x / ARCH_X) ** 2) * 34;
+  for (let i = 0; i < count; i++) {
+    const x = -ARCH_X + i * step;
+    const flutter = Math.sin(v.time * 4 + i) * 3;
+    ctx.fillStyle = tone(FLAGS[i % FLAGS.length], night * 0.6);
+    ctx.beginPath();
+    ctx.moveTo(...at(x + 3, sag(x + 3)));
+    ctx.lineTo(...at(x + step - 3, sag(x + step - 3)));
+    ctx.lineTo(...at(x + step / 2 + flutter, sag(x + step / 2) - 26));
+    ctx.closePath();
+    ctx.fill();
+  }
 }
 
 function tower(ctx, v, it, o) {

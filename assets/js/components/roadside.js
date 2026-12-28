@@ -584,6 +584,28 @@ const COVER_OF = {
 
 export const coverFor = id => COVER_OF[id] || COVER_OF['world:skyline'];
 
+export function drawStrip(ctx, id, scroll, w, g, h, night, time) {
+  const set = propsFor(id);
+  const cover = coverFor(id).filter(entry => entry[0] !== 'post');
+  const o = { r: 0, c: '', n: night, t: time, snow: false };
+  const row = (list, gap, rate, y, scale, alpha) => {
+    const shift = scroll * rate;
+    const first = Math.floor(shift / gap) - 1;
+    for (let i = first; i * gap - shift < w + gap; i++) {
+      const hsh = Math.imul(i + 7919, 0x45d9f3b) >>> 0;
+      o.r = ((hsh >>> 8) % 1000) / 1000;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(i * gap - shift + (hsh % Math.floor(gap * 0.6)), y);
+      ctx.scale(scale, scale);
+      drawProp(ctx, list[(hsh >>> 3) % list.length], o);
+      ctx.restore();
+    }
+  };
+  row(set, 210, 0.45, g + 1, 0.85, 0.6);
+  if (h - g > 40) row(cover, 120, 1, Math.min(h - 6, g + 52), 0.8, 0.9);
+}
+
 export function drawProp(ctx, entry, o) {
   const [kind, colors, opts] = entry;
   const draw = KINDS[kind];

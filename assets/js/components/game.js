@@ -9,6 +9,7 @@ import { audio } from '../core/audio.js';
 import { speedAt } from '../core/difficulty.js';
 import { POWERUPS } from '../core/powerups.js';
 import { RunStats } from './runstats.js';
+import { drawStrip } from './roadside.js';
 import { Pickup, PowerFx, drawBreak, drawMagnetAura, drawShieldAura } from './pickups.js';
 
 const MAGNET_RANGE = 320;
@@ -439,6 +440,7 @@ export class Game {
     }
     const speed = this.state === 'over' ? this.coast : this.state === 'ready' ? 150 : this.speed;
     this.world.draw(ctx, speed);
+    drawStrip(ctx, this.theme && this.theme.id, this.world.nearX, this.viewW, this.groundY, this.viewH, this.world.s || 0, this.time);
     this.spawner.draw(ctx, this.palette, this.groundY, this.time, this.viewW);
     if (this.runner.alive) {
       this.runner.draw(ctx, this.palette, speed, this.time, this.look);
