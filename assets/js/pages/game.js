@@ -285,22 +285,36 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   const SWIPE = 12;
-  const RESWIPE = 24;
   const QUICK_SLIDE = 260;
   const TAP_MOVE = 12;
   const TAP_TIME = 400;
   const DOMINANCE = 1.25;
   const touches = new Map();
+  const sliding = new Set();
+  const buttonHolds = new Set();
+
+  function dropSlides() {
+    for (const t of touches.values()) t.sliding = false;
+    sliding.clear();
+    buttonHolds.clear();
+    $('btn-slide').classList.remove('held');
+    game.slide(false);
+  }
+
+  function jumpNow() {
+    if (game.state === 'playing') dropSlides();
+    action();
+  }
 
   if (third) {
     const canvas = $('game-canvas');
     const release = id => {
       const t = touches.get(id);
-      if (t && t.sliding) {
+      touches.delete(id);
+      if (t && t.sliding && ![...touches.values()].some(other => other.sliding)) {
         game.slide(false);
         if (performance.now() - t.at < QUICK_SLIDE) game.slide(true, true);
       }
-      touches.delete(id);
       return t;
     };
     canvas.addEventListener('pointerdown', e => {
@@ -311,59 +325,49 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       if (scheme() === 'buttons') return;
       canvas.setPointerCapture(e.pointerId);
-      touches.set(e.pointerId, { x: e.clientX, y: e.clientY, at: performance.now(), dir: null, drift: 0, sliding: false });
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY, at: performance.now(), acted: false, drift: 0, sliding: false });
     });
-    const heading = (dx, dy) => {
-      if (Math.abs(dx) * DOMINANCE >= Math.abs(dy)) return dx < 0 ? 'left' : 'right';
-      return dy < 0 ? 'up' : 'down';
-    };
-    const swipe = (dir, hold) => {
-      if (dir === 'left' || dir === 'right') game.move(dir === 'left' ? -1 : 1);
-      else if (dir === 'up') game.jump();
-      else if (hold) {
-        game.slide(true);
-        return true;
-      } else game.slide(true, true);
-      return false;
+    const swipe = (dx, dy, hold) => {
+      const ax = Math.abs(dx) * DOMINANCE;
+      const ay = Math.abs(dy);
+      if (ax >= ay) game.move(dx < 0 ? -1 : 1);
+      else {
+        if (dy < 0) jumpNow();
+        else if (hold) {
+          game.slide(true);
+          return 'slide';
+        } else game.slide(true, true);
+      }
+      return 'done';
     };
     const track = e => {
       const t = touches.get(e.pointerId);
-      if (!t || game.state !== 'playing') return;
-      if (t.dir === 'left' || t.dir === 'right') {
-        if ((e.clientX - t.x) * (t.dir === 'left' ? -1 : 1) > 0) t.x = e.clientX;
-      } else if (t.dir && (e.clientY - t.y) * (t.dir === 'up' ? -1 : 1) > 0) t.y = e.clientY;
+      if (!t) return;
       const dx = e.clientX - t.x;
       const dy = e.clientY - t.y;
-      const reach = Math.max(Math.abs(dx), Math.abs(dy));
-      t.drift = Math.max(t.drift, reach);
-      if (reach < (t.dir ? RESWIPE : SWIPE)) return;
-      const dir = heading(dx, dy);
-      if (dir === t.dir) return;
-      if (t.sliding) game.slide(false);
-      t.dir = dir;
-      t.x = e.clientX;
-      t.y = e.clientY;
+      t.drift = Math.max(t.drift, Math.abs(dx), Math.abs(dy));
+      if (t.acted || game.state !== 'playing' || Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE) return;
+      t.acted = true;
       t.at = performance.now();
-      t.sliding = swipe(dir, true);
+      t.sliding = swipe(dx, dy, true) === 'slide';
     };
     canvas.addEventListener('pointermove', track);
     if ('onpointerrawupdate' in window) canvas.addEventListener('pointerrawupdate', track);
     canvas.addEventListener('pointerup', e => {
       const t = release(e.pointerId);
-      if (!t || t.dir || game.state !== 'playing') return;
+      if (!t || t.acted || game.state !== 'playing') return;
       const quick = performance.now() - t.at < TAP_TIME;
       if (!quick) return;
-      if (t.drift < TAP_MOVE) action();
-      else swipe(heading(e.clientX - t.x, e.clientY - t.y), false);
+      if (t.drift < TAP_MOVE) jumpNow();
+      else swipe(e.clientX - t.x, e.clientY - t.y, false);
     });
     canvas.addEventListener('pointercancel', e => {
       release(e.pointerId);
     });
   } else {
     const canvas = $('game-canvas');
-    const sliding = new Set();
     const letGo = e => {
-      if (!sliding.delete(e.pointerId)) return;
+      if (!sliding.delete(e.pointerId) || sliding.size) return;
       game.slide(false);
     };
     canvas.addEventListener('pointerdown', e => {
@@ -374,7 +378,7 @@ document.addEventListener('DOMContentLoaded', () => {
         game.slide(true);
         return;
       }
-      action();
+      jumpNow();
     });
     canvas.addEventListener('pointerup', letGo);
     canvas.addEventListener('pointercancel', letGo);
@@ -405,6 +409,8 @@ document.addEventListener('DOMContentLoaded', () => {
     location.reload();
   }
 
+  document.addEventListener('gesturestart', e => e.preventDefault());
+
   createInput({ press, release });
   document.addEventListener('game:controls-open', () => pauseGame && pauseGame());
 
@@ -421,9 +427,11 @@ document.addEventListener('DOMContentLoaded', () => {
     e.preventDefault();
     slideBtn.setPointerCapture(e.pointerId);
     slideBtn.classList.add('held');
+    buttonHolds.add(e.pointerId);
     game.slide(true);
   });
-  const releaseSlide = () => {
+  const releaseSlide = e => {
+    if (!buttonHolds.delete(e.pointerId) || buttonHolds.size) return;
     slideBtn.classList.remove('held');
     game.slide(false);
   };
@@ -441,7 +449,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   $('btn-jump').addEventListener('pointerdown', e => {
     e.preventDefault();
-    action();
+    jumpNow();
   });
 
   $('pause-btn').addEventListener('click', e => {
