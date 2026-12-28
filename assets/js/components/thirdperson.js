@@ -32,6 +32,8 @@ const FEET = 0.8;
 const BACK_SCALE = 0.9;
 const RUNNER_H = 340;
 const LANE_FIT = 0.3;
+const CAM_RATE = 9;
+const LOOK = 0.6;
 const START_Z = 640;
 const FAR_DENSITY = 2.2;
 const MAGNET_Z = 360;
@@ -74,6 +76,7 @@ export class ThirdPersonGame {
     this.state = 'ready';
     this.lane = 0;
     this.x = 0;
+    this.camPos = 0;
     this.baseEye = 112;
     this.back = 300;
     this.slideHeld = false;
@@ -151,6 +154,7 @@ export class ThirdPersonGame {
     this.lane = 0;
     this.from = 0;
     this.x = 0;
+    this.camPos = 0;
     this.slideHeld = false;
     this.slideTimer = 0;
     this.particles.clear();
@@ -266,7 +270,7 @@ export class ThirdPersonGame {
   }
 
   shieldBurst() {
-    this.particles.emit(this.viewW / 2 + this.x * this.scale(), this.feetY() - 40, 18, {
+    this.particles.emit(this.viewW / 2 + (this.x - this.camPos) * this.scale(), this.feetY() - 40, 18, {
       s0: 120,
       s1: 320,
       l0: 0.3,
@@ -286,7 +290,7 @@ export class ThirdPersonGame {
     this.coast = this.speed;
     this.shake = this.reducedMotion ? 0 : 1;
     this.flash = this.reducedMotion ? 0 : 0.6;
-    this.particles.emit(this.viewW / 2 + this.x * this.scale(), this.feetY() - 20, 28, {
+    this.particles.emit(this.viewW / 2 + (this.x - this.camPos) * this.scale(), this.feetY() - 20, 28, {
       s0: 120,
       s1: 420,
       l0: 0.5,
@@ -408,8 +412,8 @@ export class ThirdPersonGame {
       c.taken = true;
       if (c.pk) {
         this.track.power.collect(c.pk);
-        this.fx.collect(c.pk, this.viewW / 2 + c.x * this.scale(), this.feetY() - c.up * this.scale(), 18 * this.scale(), c.pk === 'multiplier' ? `x${this.track.power.mult}` : '');
-        this.particles.emit(this.viewW / 2 + c.x * this.scale(), this.feetY() - c.up * this.scale(), 14, {
+        this.fx.collect(c.pk, this.viewW / 2 + (c.x - this.camPos) * this.scale(), this.feetY() - c.up * this.scale(), 18 * this.scale(), c.pk === 'multiplier' ? `x${this.track.power.mult}` : '');
+        this.particles.emit(this.viewW / 2 + (c.x - this.camPos) * this.scale(), this.feetY() - c.up * this.scale(), 14, {
           s0: 60,
           s1: 220,
           l0: 0.3,
@@ -423,7 +427,7 @@ export class ThirdPersonGame {
       this.coins++;
       if (!runner.grounded) this.track.airCoins++;
       audio.sfx('coin');
-      this.particles.emit(this.viewW / 2 + c.x * this.scale(), this.feetY() - c.up * this.scale(), 8, {
+      this.particles.emit(this.viewW / 2 + (c.x - this.camPos) * this.scale(), this.feetY() - c.up * this.scale(), 8, {
         s0: 40,
         s1: 160,
         l0: 0.25,
@@ -445,6 +449,7 @@ export class ThirdPersonGame {
       const steps = Math.max(1, Math.ceil(dt / STEP));
       const h = dt / steps;
       for (let i = 0; i < steps; i++) this.tick(h);
+      this.camPos += (this.x * LOOK - this.camPos) * Math.min(1, CAM_RATE * dt);
       this.particles.update(dt);
       if (this.state === 'over') this.crash += dt;
       this.fx.update(dt, this.track.power);
@@ -470,7 +475,7 @@ export class ThirdPersonGame {
     }
     const speed = this.state === 'over' ? this.coast : this.state === 'ready' ? 150 : this.speed;
     v.p = this.world.p;
-    v.x = 0;
+    v.x = this.camPos;
     v.eye = this.baseEye;
     v.time = this.time;
     v.back = this.back;
@@ -486,7 +491,7 @@ export class ThirdPersonGame {
     queue.length = 0;
     for (const o of list) queue.push(o);
     for (const c of coins) if (!c.taken) queue.push(c);
-    const lateral = item => (item.x0 === undefined ? 0 : Math.abs((item.x0 + item.x1) / 2));
+    const lateral = item => (item.x0 === undefined ? 0 : Math.abs((item.x0 + item.x1) / 2 - this.camPos));
     queue.sort((a, b) => b.z - a.z || lateral(b) - lateral(a));
     const behind = [];
     for (const item of queue) {
@@ -524,7 +529,7 @@ export class ThirdPersonGame {
     if (down >= 1) return;
     const v = this.view;
     const k = this.scale();
-    const x = v.cx + this.x * k;
+    const x = v.cx + (this.x - this.camPos) * k;
     const y = this.feetY();
     const lift = Math.max(0, -this.runner.y);
     ctx.save();
