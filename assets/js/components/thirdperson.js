@@ -41,7 +41,6 @@ const START_Z = 640;
 const FAR_DENSITY = 2.2;
 const MAGNET_Z = 360;
 const MAGNET_PULL = 8;
-const ARC_PULL = 16;
 const PICKUP_CLEAR = 260;
 
 export class ThirdPersonGame {
@@ -268,18 +267,6 @@ export class ThirdPersonGame {
     }
   }
 
-  pullArcs(h, lo, hi) {
-    const k = Math.min(1, ARC_PULL * h);
-    const mid = (lo + hi) / 2;
-    for (const c of this.spawner.coins) {
-      if (c.taken || !c.arc?.caught) continue;
-      c.z += this.speed * h;
-      c.x += (this.x - c.x) * k;
-      c.z -= c.z * k;
-      c.up += (mid - c.up) * k;
-    }
-  }
-
   bump(o) {
     if (o.z > BUMP_Z || this.from === this.lane || Math.abs(this.lane * LANE_W - this.x) < BUMP_X) return false;
     if (this.wary > 0) return false;
@@ -473,7 +460,6 @@ export class ThirdPersonGame {
     this.track.power.update(h);
     this.spawnPickup();
     if (this.track.power.has('magnet')) this.pullCoins(h, lo, hi);
-    this.pullArcs(h, lo, hi);
     for (const o of this.spawner.obstacles) {
       if (o.neutral) continue;
       if (o.kind === 'drone' && runner.sliding && o.z < REACH && o.z + o.d > -REACH && this.across(o)) o.slidUnder = true;
@@ -515,10 +501,7 @@ export class ThirdPersonGame {
         continue;
       }
       this.coins++;
-      if (!runner.grounded) {
-        this.track.airCoins++;
-        if (c.arc) c.arc.caught = true;
-      }
+      if (!runner.grounded) this.track.airCoins++;
       audio.sfx('coin');
       this.particles.emit(this.viewW / 2 + (c.x - this.camPos) * this.scale(), this.feetY() - c.up * this.scale(), 8, {
         s0: 40,

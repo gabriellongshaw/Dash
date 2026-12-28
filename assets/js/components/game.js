@@ -15,7 +15,6 @@ import { PICKUP_R, Pickup, PowerFx, drawBreak, drawMagnetAura, drawShieldAura } 
 
 const MAGNET_RANGE = 320;
 const MAGNET_PULL = 9;
-const ARC_PULL = 16;
 const PICKUP_CLEAR = 90;
 
 const STEP = 1 / 90;
@@ -214,19 +213,6 @@ export class Game {
     }
   }
 
-  pullArcs(h) {
-    const rb = this.runner.box();
-    const cx = rb.x + rb.w / 2;
-    const up = this.groundY - rb.y - rb.h / 2;
-    const k = Math.min(1, ARC_PULL * h);
-    for (const c of this.spawner.coins) {
-      if (c.taken || !c.arc?.caught) continue;
-      c.x += this.speed * h;
-      c.x += (cx - c.x) * k;
-      c.up += (up - c.up) * k;
-    }
-  }
-
   emitDust(count, a0, a1, s0, s1, dx = 17) {
     this.particles.emit(this.runner.x + dx, this.groundY - 2, count, {
       a0,
@@ -316,7 +302,6 @@ export class Game {
     this.track.power.update(h);
     this.spawnPickup();
     if (this.track.power.has('magnet')) this.pullCoins(h);
-    this.pullArcs(h);
 
     if (runner.slid) {
       audio.sfx('slide');
@@ -371,10 +356,7 @@ export class Game {
           continue;
         }
         this.coins++;
-        if (!runner.grounded) {
-          this.track.airCoins++;
-          if (c.arc) c.arc.caught = true;
-        }
+        if (!runner.grounded) this.track.airCoins++;
         audio.sfx('coin');
         this.particles.emit(c.x, this.groundY - c.up, 8, {
           s0: 40,

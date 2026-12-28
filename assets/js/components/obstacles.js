@@ -1,7 +1,10 @@
 import { pick, rand, randInt } from '../core/utils.js';
-import { BASE_SPEED, BODY_LIFT, jumpHeight, jumpTime } from './runner.js';
 
 const SPIKE_W = 26;
+const CROWN = [0, 7, 10, 7, 0];
+const CROWN_GAP = 28;
+const JUMP_CROWN = 96;
+const WALL_CLEAR = 28;
 const SPIKE_H = 28;
 const GATE_W = 40;
 const GATE_CLEARANCE = 36;
@@ -504,10 +507,9 @@ class Field {
 }
 
 class Coin {
-  constructor(x, up, arc = null) {
+  constructor(x, up) {
     this.x = x;
     this.up = up;
-    this.arc = arc;
     this.r = 10;
     this.taken = false;
   }
@@ -762,27 +764,18 @@ export class Spawner {
     return HINTS[kind];
   }
 
+  crown(cx, base) {
+    CROWN.forEach((lift, i) => this.coins.push(new Coin(cx + (i - 2) * CROWN_GAP, base + lift)));
+  }
+
   jumpCoins(cx) {
     if (Math.random() > 0.85) return;
-    const T = jumpTime();
-    const n = 6;
-    const arc = { caught: false };
-    for (let i = 0; i < n; i++) {
-      const t = T * (0.1 + (0.8 * i) / (n - 1));
-      this.coins.push(new Coin(cx + BASE_SPEED * (t - T / 2), BODY_LIFT + jumpHeight(t), arc));
-    }
+    this.crown(cx, JUMP_CROWN);
   }
 
   ladderCoins(cx, wallH) {
     if (Math.random() > 0.85) return;
-    const n = 6;
-    const span = BASE_SPEED * 0.7;
-    const peak = wallH + 34;
-    const arc = { caught: false };
-    for (let i = 0; i < n; i++) {
-      const t = i / (n - 1);
-      this.coins.push(new Coin(cx + (t - 0.5) * span, 40 + (peak - 40) * Math.sin(Math.PI * t), arc));
-    }
+    this.crown(cx, wallH + WALL_CLEAR);
   }
 
   lowCoins(x, count) {

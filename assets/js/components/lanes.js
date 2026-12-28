@@ -1,5 +1,5 @@
 import { clamp, pick, rand, randInt } from '../core/utils.js';
-import { BASE_SPEED, BODY_LIFT, jumpHeight, jumpTime } from './runner.js';
+import { BASE_SPEED } from './runner.js';
 import { spacingOf, tierOf } from './obstacles.js';
 
 export const LANE_W = 82;
@@ -16,6 +16,10 @@ const SPIKE_D = 30;
 const GATE_D = 28;
 const TRAIN_H = 128;
 const COIN_GAP = 34;
+const CROWN = [0, 7, 10, 7, 0];
+const CROWN_GAP = 28;
+const JUMP_CROWN = 96;
+const WALL_CLEAR = 28;
 const COIN_UP = 24;
 const COIN_CHANCE = 0.4;
 const GUIDE_CHANCE = 0.3;
@@ -376,8 +380,8 @@ export class LaneSpawner {
     return o;
   }
 
-  coin(a, z, up, arc = null) {
-    this.coins.push({ x: a * LANE_W, z, up, arc, taken: false, ph: z * 0.011 });
+  coin(a, z, up) {
+    this.coins.push({ x: a * LANE_W, z, up, taken: false, ph: z * 0.011 });
   }
 
   coinLine(a, z, count) {
@@ -385,27 +389,18 @@ export class LaneSpawner {
     for (let i = 0; i < count; i++) this.coin(a, z + i * COIN_GAP, COIN_UP);
   }
 
+  crown(a, zc, base) {
+    CROWN.forEach((lift, i) => this.coin(a, zc + (i - 2) * CROWN_GAP, base + lift));
+  }
+
   jumpCoins(a, zc) {
     if (Math.random() > COIN_CHANCE) return;
-    const T = jumpTime();
-    const n = 6;
-    const arc = { caught: false };
-    for (let i = 0; i < n; i++) {
-      const t = T * (0.1 + (0.8 * i) / (n - 1));
-      this.coin(a, zc + BASE_SPEED * (t - T / 2), BODY_LIFT + jumpHeight(t), arc);
-    }
+    this.crown(a, zc, JUMP_CROWN);
   }
 
   ladderCoins(a, zc) {
     if (Math.random() > COIN_CHANCE) return;
-    const n = 6;
-    const span = BASE_SPEED * jumpTime() * 1.3;
-    const peak = WALL_H + 34;
-    const arc = { caught: false };
-    for (let i = 0; i < n; i++) {
-      const t = i / (n - 1);
-      this.coin(a, zc + (t - 0.5) * span, 40 + (peak - 40) * Math.sin(Math.PI * t), arc);
-    }
+    this.crown(a, zc, WALL_H + WALL_CLEAR);
   }
 
   update(dt, speed, dist) {
