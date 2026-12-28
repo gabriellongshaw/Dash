@@ -123,6 +123,22 @@ function box(ctx, v, c, x0, x1, y0, y1, z0, z1) {
   return true;
 }
 
+function roof(ctx, v, o, z1) {
+  if (v.eye <= o.y1 || z1 <= NEAR) return;
+  const lift = { x: v.x, eye: v.eye - o.y1, cx: v.cx, hy: v.hy, F: v.F };
+  const w = o.x1 - o.x0;
+  ctx.fillStyle = 'rgba(0,0,0,0.18)';
+  for (const at of [0.18, 0.82]) ground(ctx, lift, o.x0 + w * at - 2, o.x0 + w * at + 2, Math.max(o.z, NEAR), z1);
+  const end = Math.min(z1, o.z + 1400);
+  for (let z = o.z + 30; z + 26 < end; z += 110) {
+    if (z + 26 <= NEAR) continue;
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ground(ctx, lift, o.x0 + w * 0.3, o.x1 - w * 0.3, Math.max(z, NEAR), z + 26);
+    ctx.fillStyle = 'rgba(255,255,255,0.4)';
+    ground(ctx, lift, o.x0 + w * 0.34, o.x1 - w * 0.34, Math.max(z + 5, NEAR), z + 21);
+  }
+}
+
 function sideWall(ctx, v) {
   const { p } = v;
   const H = 22;
@@ -178,12 +194,25 @@ const SURFACE = {
     ground(ctx, v, -ROAD_HALF, ROAD_HALF, NEAR, ROAD_FAR);
     ctx.fillStyle = 'rgba(255,255,255,0.07)';
     bands(ctx, v, STRIPE * 2, STRIPE, (za, zb) => ground(ctx, v, -ROAD_HALF, ROAD_HALF, za, zb));
-    ctx.fillStyle = '#000';
-    ctx.globalAlpha = 0.2;
-    bands(ctx, v, SLEEPER, 7, (za, zb) => {
-      for (let a = -1; a <= 1; a++) ground(ctx, v, a * LANE_W - LANE_W * 0.39, a * LANE_W + LANE_W * 0.39, za, zb);
+    ctx.fillStyle = 'rgba(0,0,0,0.1)';
+    for (let a = -1; a <= 1; a++) ground(ctx, v, a * LANE_W - LANE_W * 0.4, a * LANE_W + LANE_W * 0.4, NEAR, ROAD_FAR);
+    const night = v.night;
+    const wood = tone('#8a6048', night);
+    const edge = tone('#5b3d2e', night);
+    const shine = tone('#b08466', night);
+    bands(ctx, v, SLEEPER, 13, (za, zb) => {
+      for (let a = -1; a <= 1; a++) {
+        const x0 = a * LANE_W - LANE_W * 0.34;
+        const x1 = a * LANE_W + LANE_W * 0.34;
+        ctx.fillStyle = edge;
+        ground(ctx, v, x0, x1, za, zb);
+        if (za > 900) continue;
+        ctx.fillStyle = wood;
+        ground(ctx, v, x0 + 1, x1 - 1, za + 3, zb);
+        ctx.fillStyle = shine;
+        ground(ctx, v, x0 + 1, x1 - 1, zb - 2, zb);
+      }
     });
-    ctx.globalAlpha = 1;
   },
   planks(ctx, v, day, dirt) {
     ctx.fillStyle = mix(dirt, day > 0.3 ? '#9a6a38' : '#4a3320', 0.7);
@@ -384,8 +413,10 @@ function rails(ctx, v) {
       const x = a * LANE_W + side * LANE_W * 0.2;
       ctx.fillStyle = 'rgba(0,0,0,0.42)';
       ground(ctx, v, x - 3.4, x + 3.4, NEAR, ROAD_FAR);
-      ctx.fillStyle = 'rgba(255,255,255,0.75)';
-      ground(ctx, v, x - 1.4, x + 1.4, NEAR, ROAD_FAR);
+      ctx.fillStyle = '#8796a8';
+      ground(ctx, v, x - 2.4, x + 2.4, NEAR, ROAD_FAR);
+      ctx.fillStyle = '#eef4fb';
+      ground(ctx, v, x - 0.9, x + 0.9, NEAR, ROAD_FAR);
     }
   }
 }
@@ -963,6 +994,7 @@ export function drawObstacle(ctx, v, o) {
       break;
     case 'train': {
       const drewFront = box(ctx, v, v.train, o.x0, o.x1, o.y0, o.y1, o.z, z1);
+      roof(ctx, v, o, z1);
       trainSide(ctx, v, o, z1);
       if (drewFront) {
         const { x, y, w, h } = face;
