@@ -8,7 +8,7 @@ export const JUMP_SPEED = 735;
 export const DOUBLE_JUMP_SPEED = 700;
 export const BODY_LIFT = 22;
 export const BASE_SPEED = 300;
-const MAX_TEMPO = 3.2;
+const MAX_TEMPO = 2.4;
 const FAST_FALL = 2.4;
 const BUFFER_TIME = 0.18;
 const MIN_SLIDE = 0.4;
@@ -30,11 +30,11 @@ export const toppleAt = t => {
 
 export const jumpTime = () => (2 * JUMP_SPEED) / GRAVITY;
 export const tempoAt = speed => Math.min(MAX_TEMPO, Math.max(1, speed / BASE_SPEED));
-export const jumpReach = speed => (speed * jumpTime()) / tempoAt(speed);
 export const jumpHeight = t => JUMP_SPEED * t - (GRAVITY * t * t) / 2;
 
 export class Runner {
   constructor() {
+    this.scaleTempo = true;
     this.reset(90, 0);
   }
 
@@ -74,7 +74,7 @@ export class Runner {
       return null;
     }
     const first = this.jumps === 0;
-    this.airTempo = this.tempo;
+    this.airTempo = this.scaleTempo ? this.tempo : 1;
     this.vy = -(first ? JUMP_SPEED : DOUBLE_JUMP_SPEED) * this.airTempo;
     this.jumps++;
     this.jumpCount++;
@@ -118,10 +118,10 @@ export class Runner {
 
     if (!this.grounded) {
       this.air += dt;
-      if (this.flip < 1) this.flip = Math.min(1, this.flip + (dt * this.airTempo) / FLIP_TIME);
+      if (this.flip < 1) this.flip = Math.min(1, this.flip + dt / FLIP_TIME);
       const gravity = GRAVITY * this.airTempo * this.airTempo * (this.slideHeld ? FAST_FALL : 1);
-      this.y += this.vy * dt + (gravity * dt * dt) / 2;
       this.vy += gravity * dt;
+      this.y += this.vy * dt;
       if (this.y >= this.groundY) {
         this.y = this.groundY;
         this.vy = 0;

@@ -1,5 +1,5 @@
 import { pick, rand, randInt } from '../core/utils.js';
-import { BODY_LIFT, jumpHeight, jumpReach, jumpTime } from './runner.js';
+import { BASE_SPEED, BODY_LIFT, jumpHeight, jumpTime } from './runner.js';
 
 const SPIKE_W = 26;
 const SPIKE_H = 28;
@@ -504,9 +504,10 @@ class Field {
 }
 
 class Coin {
-  constructor(x, up) {
+  constructor(x, up, arc = null) {
     this.x = x;
     this.up = up;
+    this.arc = arc;
     this.r = 10;
     this.taken = false;
   }
@@ -534,25 +535,25 @@ const builders = {
     const w = randInt(36, 46);
     const h = pick([34, 44, 56]);
     s.obstacles.push(new Crate(x0, w, h));
-    s.jumpCoins(x0 + w / 2, speed);
+    s.jumpCoins(x0 + w / 2);
     return w;
   },
   double(s, x0, speed) {
     const w = randInt(28, 34);
     const h = pick([34, 40]);
     s.obstacles.push(new Crate(x0, w, h), new Crate(x0 + w + 16, w, h));
-    s.jumpCoins(x0 + w + 8, speed);
+    s.jumpCoins(x0 + w + 8);
     return w * 2 + 16;
   },
   spikes(s, x0, speed) {
     const count = randInt(2, 3);
     s.obstacles.push(new Spikes(x0, count));
-    s.jumpCoins(x0 + (count * SPIKE_W) / 2, speed);
+    s.jumpCoins(x0 + (count * SPIKE_W) / 2);
     return count * SPIKE_W;
   },
   wall(s, x0, speed) {
     s.obstacles.push(new Crate(x0, WALL_W, WALL_H, s.hint('wall')));
-    s.ladderCoins(x0 + WALL_W / 2, speed, WALL_H);
+    s.ladderCoins(x0 + WALL_W / 2, WALL_H);
     return WALL_W;
   },
   gate(s, x0) {
@@ -565,13 +566,13 @@ const builders = {
     const h = pick([34, 44]);
     const gap = speed * 0.9 + 80;
     s.obstacles.push(new Crate(x0, w, h), new Gate(x0 + w + gap, s.hint('gate')));
-    s.jumpCoins(x0 + w / 2, speed);
+    s.jumpCoins(x0 + w / 2);
     return w + gap + GATE_W;
   },
   wallGate(s, x0, speed) {
     const gap = speed * 1.05 + 90;
     s.obstacles.push(new Crate(x0, WALL_W, WALL_H, s.hint('wall')), new Gate(x0 + WALL_W + gap, s.hint('gate')));
-    s.ladderCoins(x0 + WALL_W / 2, speed, WALL_H);
+    s.ladderCoins(x0 + WALL_W / 2, WALL_H);
     return WALL_W + gap + GATE_W;
   },
   drone(s, x0) {
@@ -597,7 +598,7 @@ const builders = {
   wideSpikes(s, x0, speed) {
     const count = randInt(4, 5);
     s.obstacles.push(new Spikes(x0, count));
-    s.jumpCoins(x0 + (count * SPIKE_W) / 2, speed);
+    s.jumpCoins(x0 + (count * SPIKE_W) / 2);
     return count * SPIKE_W;
   },
   droneCrate(s, x0, speed) {
@@ -610,19 +611,19 @@ const builders = {
     const w = randInt(36, 44);
     const gap = speed * 0.9 + 80;
     s.obstacles.push(new Crate(x0, w, pick([34, 44])), new Drone(x0 + w + gap));
-    s.jumpCoins(x0 + w / 2, speed);
+    s.jumpCoins(x0 + w / 2);
     return w + gap + DRONE_W;
   },
   wallDrone(s, x0, speed) {
     const gap = speed * 1.05 + 90;
     s.obstacles.push(new Crate(x0, WALL_W, WALL_H, s.hint('wall')), new Drone(x0 + WALL_W + gap, Math.random() < 0.5));
-    s.ladderCoins(x0 + WALL_W / 2, speed, WALL_H);
+    s.ladderCoins(x0 + WALL_W / 2, WALL_H);
     return WALL_W + gap + DRONE_W;
   },
   spikeDrone(s, x0, speed) {
     const gap = speed * 0.9 + 80;
     s.obstacles.push(new Spikes(x0, 2), new Drone(x0 + SPIKE_W * 2 + gap));
-    s.jumpCoins(x0 + SPIKE_W, speed);
+    s.jumpCoins(x0 + SPIKE_W);
     return SPIKE_W * 2 + gap + DRONE_W;
   },
   gauntlet(s, x0, speed) {
@@ -648,7 +649,7 @@ const builders = {
   field(s, x0, speed) {
     const span = randInt(110, 170);
     s.obstacles.push(new Field(x0, span));
-    s.jumpCoins(x0 + span / 2, speed);
+    s.jumpCoins(x0 + span / 2);
     return span;
   },
   sawPair(s, x0, speed) {
@@ -685,13 +686,13 @@ const builders = {
     const w = randInt(36, 44);
     const x = atTime(arrival(x0, speed) + 0.95, speed, MISSILE_EXTRA);
     s.obstacles.push(new Crate(x0, w, pick([34, 44])), new Missile(x, Math.random() < 0.5));
-    s.jumpCoins(x0 + w / 2, speed);
+    s.jumpCoins(x0 + w / 2);
     return x - x0 + MISSILE_W;
   },
   missileSpikes(s, x0, speed) {
     const x = atTime(arrival(x0, speed) + 0.95, speed, MISSILE_EXTRA);
     s.obstacles.push(new Spikes(x0, 2), new Missile(x, Math.random() < 0.5));
-    s.jumpCoins(x0 + SPIKE_W, speed);
+    s.jumpCoins(x0 + SPIKE_W);
     return x - x0 + MISSILE_W;
   },
   marathon(s, x0, speed) {
@@ -761,24 +762,26 @@ export class Spawner {
     return HINTS[kind];
   }
 
-  jumpCoins(cx, speed) {
+  jumpCoins(cx) {
     if (Math.random() > 0.85) return;
     const T = jumpTime();
     const n = 6;
+    const arc = { caught: false };
     for (let i = 0; i < n; i++) {
       const t = T * (0.1 + (0.8 * i) / (n - 1));
-      this.coins.push(new Coin(cx + jumpReach(speed) * (t / T - 0.5), BODY_LIFT + jumpHeight(t)));
+      this.coins.push(new Coin(cx + BASE_SPEED * (t - T / 2), BODY_LIFT + jumpHeight(t), arc));
     }
   }
 
-  ladderCoins(cx, speed, wallH) {
+  ladderCoins(cx, wallH) {
     if (Math.random() > 0.85) return;
     const n = 6;
-    const span = jumpReach(speed) * 1.3;
+    const span = BASE_SPEED * 0.7;
     const peak = wallH + 34;
+    const arc = { caught: false };
     for (let i = 0; i < n; i++) {
       const t = i / (n - 1);
-      this.coins.push(new Coin(cx + (t - 0.5) * span, 40 + (peak - 40) * Math.sin(Math.PI * t)));
+      this.coins.push(new Coin(cx + (t - 0.5) * span, 40 + (peak - 40) * Math.sin(Math.PI * t), arc));
     }
   }
 
