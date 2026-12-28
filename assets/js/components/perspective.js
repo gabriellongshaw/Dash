@@ -740,8 +740,7 @@ function shadow(ctx, v, o) {
   }
   const dark = o.kind === 'drone' || o.kind === 'gate' || o.kind === 'missile' ? 0.1 : 0.2;
   ctx.fillStyle = `rgba(0,0,0,${dark})`;
-  ground(ctx, v, x0 - 8, x1 + 8, o.z - 8, o.z + o.d + 8);
-  ground(ctx, v, x0 - 3, x1 + 3, o.z - 3, o.z + o.d + 3);
+  ground(ctx, v, x0, x1, o.z, o.z + o.d);
 }
 
 function trail(ctx, v, o) {
@@ -772,24 +771,6 @@ function marks(ctx, v, o) {
   if (!MARKED[o.kind]) return;
   const pal = v.pal;
   const base = ctx.globalAlpha;
-  const x0 = o.kind === 'saw' || o.kind === 'roller' ? (o.x0 + o.x1) / 2 - 20 : o.x0;
-  const x1 = o.kind === 'saw' || o.kind === 'roller' ? (o.x0 + o.x1) / 2 + 20 : o.x1;
-  const za = Math.max(o.z - 2, NEAR);
-  const zb = o.z + o.d + 2;
-  if (zb > NEAR) {
-    const ka = v.F / za;
-    const kb = v.F / zb;
-    ctx.strokeStyle = pal.hazard;
-    ctx.globalAlpha = base * 0.7;
-    ctx.lineWidth = Math.max(1, 2.2 * ka);
-    ctx.beginPath();
-    ctx.moveTo(v.cx + (x0 - v.x) * ka, v.hy + v.eye * ka);
-    ctx.lineTo(v.cx + (x1 - v.x) * ka, v.hy + v.eye * ka);
-    ctx.lineTo(v.cx + (x1 - v.x) * kb, v.hy + v.eye * kb);
-    ctx.lineTo(v.cx + (x0 - v.x) * kb, v.hy + v.eye * kb);
-    ctx.closePath();
-    ctx.stroke();
-  }
   ctx.strokeStyle = pal.hazard;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
