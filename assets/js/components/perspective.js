@@ -7,7 +7,8 @@ import { shade } from './textures.js';
 export const NEAR = 8;
 export const FAR = 2800;
 const SAW_TEETH = 11;
-const SAW_YAW = 0.78;
+const SAW_YAW = 0.34;
+const SAW_WOBBLE = 0.13;
 
 const FADE = 1100;
 const PROP_FADE = 1100;
@@ -583,7 +584,8 @@ function sawProfile(radius, turn) {
 
 function disc(ctx, v, o, radius) {
   const m = (o.x0 + o.x1) / 2;
-  const hub = { x: m, y: radius, z: o.z + o.d / 2, yaw: m >= v.x ? -SAW_YAW : SAW_YAW };
+  const sway = v.reduced ? 0 : Math.sin(o.spin * 0.6) * SAW_WOBBLE;
+  const hub = { x: m, y: radius, z: o.z + o.d / 2, yaw: (m >= v.x ? -SAW_YAW : SAW_YAW) + sway };
   if (hub.z - radius <= NEAR) return;
   const pal = v.pal;
   const night = v.night;
