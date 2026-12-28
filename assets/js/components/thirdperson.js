@@ -1,4 +1,4 @@
-import { CRASH_TIME, Runner } from './runner.js';
+import { Runner, toppleAt } from './runner.js';
 import { World } from './world.js';
 import { LaneSpawner, LANE_W } from './lanes.js';
 import { Particles } from './particles.js';
@@ -285,19 +285,19 @@ export class ThirdPersonGame {
   die() {
     this.state = 'over';
     audio.sfx('hit');
-    this.runner.alive = false;
+    this.runner.knockDown();
     this.crash = 0;
     this.coast = this.speed;
-    this.shake = this.reducedMotion ? 0 : 1;
-    this.flash = this.reducedMotion ? 0 : 0.6;
-    this.particles.emit(this.viewW / 2 + (this.x - this.camPos) * this.scale(), this.feetY() - 20, 28, {
-      s0: 120,
-      s1: 420,
-      l0: 0.5,
-      l1: 1,
-      z0: 3,
-      z1: 8,
-      gravity: 900,
+    this.shake = 0;
+    this.flash = this.reducedMotion ? 0 : 0.2;
+    this.particles.emit(this.viewW / 2 + (this.x - this.camPos) * this.scale(), this.feetY() - 6, 10, {
+      s0: 40,
+      s1: 140,
+      l0: 0.25,
+      l1: 0.5,
+      z0: 2,
+      z1: 5,
+      gravity: 400,
       color: this.palette.hazard
     });
     try {
@@ -451,7 +451,10 @@ export class ThirdPersonGame {
       for (let i = 0; i < steps; i++) this.tick(h);
       this.camPos += (this.x * LOOK - this.camPos) * Math.min(1, CAM_RATE * dt);
       this.particles.update(dt);
-      if (this.state === 'over') this.crash += dt;
+      if (this.state === 'over') {
+        this.crash += dt;
+        this.runner.fall(dt);
+      }
       this.fx.update(dt, this.track.power);
       this.appear = Math.min(1, this.appear + dt * 2.5);
       this.shake = Math.max(0, this.shake - dt * 2.5);
@@ -525,15 +528,13 @@ export class ThirdPersonGame {
   }
 
   drawRunner(ctx, speed) {
-    const down = this.runner.alive ? 0 : this.crash / CRASH_TIME;
-    if (down >= 1) return;
     const v = this.view;
     const k = this.scale();
     const x = v.cx + (this.x - this.camPos) * k;
     const y = this.feetY();
     const lift = Math.max(0, -this.runner.y);
     ctx.save();
-    ctx.globalAlpha = Math.max(0.08, 0.3 - lift / 600) * (1 - down);
+    ctx.globalAlpha = Math.max(0.08, 0.3 - lift / 600);
     ctx.fillStyle = '#000';
     ctx.beginPath();
     ctx.ellipse(x, y, 20 * k * (1 - Math.min(0.4, lift / 400)), 5 * k, 0, 0, Math.PI * 2);
@@ -542,18 +543,11 @@ export class ThirdPersonGame {
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(k, k);
-    if (down > 0) {
-      const mid = this.runner.y - 30;
-      ctx.translate(0, mid - (this.reducedMotion ? 0 : Math.sin(down * Math.PI) * 60));
-      if (!this.reducedMotion) ctx.rotate(down * Math.PI * 1.6 * (this.lane > 0 ? -1 : 1));
-      ctx.scale(1 - down * 0.45, 1 - down * 0.45);
-      ctx.translate(0, -mid);
-      ctx.globalAlpha = 1 - down * down * down;
-    }
+    if (!this.runner.alive) ctx.rotate(toppleAt(this.crash) * 1.5 * (this.lane > 0 ? -1 : 1));
     const lean = this.state === 'playing' ? clamp((this.lane * LANE_W - this.x) / (LANE_W * 0.6), -1, 1) : 0;
     const power = this.track.power;
-    const magnet = this.fx.aura('magnet');
-    const shield = this.fx.aura('shield');
+    const magnet = this.runner.alive && this.fx.aura('magnet');
+    const shield = this.runner.alive && this.fx.aura('shield');
     const left = shield && !shield.out ? power.left.shield / power.span.shield : 1;
     const runner = this.runner;
     const slide = clamp(runner.vis, 0, 1);

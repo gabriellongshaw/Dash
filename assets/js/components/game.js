@@ -1,4 +1,4 @@
-import { CRASH_TIME, Runner } from './runner.js';
+import { Runner, toppleAt } from './runner.js';
 import { World } from './world.js';
 import { Spawner } from './obstacles.js';
 import { Particles } from './particles.js';
@@ -244,10 +244,10 @@ export class Game {
   die() {
     this.state = 'over';
     audio.sfx('hit');
-    this.runner.alive = false;
+    this.runner.knockDown();
     this.crash = 0;
     this.coast = this.speed;
-    this.shake = this.reducedMotion ? 0 : 1;
+    this.shake = 0;
     const cx = this.runner.x + 17;
     const cy = this.runner.y - 22;
     const burst = { s0: 120, s1: 420, l0: 0.5, l1: 1, z0: 3, z1: 8, gravity: 900 };
@@ -390,7 +390,10 @@ export class Game {
       const h = dt / steps;
       for (let i = 0; i < steps; i++) this.tick(h);
       this.particles.update(dt);
-      if (this.state === 'over') this.crash += dt;
+      if (this.state === 'over') {
+        this.crash += dt;
+        this.runner.fall(dt);
+      }
       this.fx.update(dt, this.track.power);
       this.shake = Math.max(0, this.shake - dt * 2.5);
       this.powerClock += dt;
@@ -404,15 +407,13 @@ export class Game {
   }
 
   drawCrash(ctx, speed) {
-    const down = this.crash / CRASH_TIME;
+    const down = toppleAt(this.crash);
     const x = this.runner.x + 17;
-    const y = this.runner.y - 23;
+    const y = this.runner.y;
     ctx.save();
-    ctx.translate(x, y - (this.reducedMotion ? 0 : Math.sin(down * Math.PI) * 60));
-    if (!this.reducedMotion) ctx.rotate(-down * Math.PI * 1.8);
-    ctx.scale(1 - down * 0.45, 1 - down * 0.45);
+    ctx.translate(x, y - down * 14);
+    ctx.rotate(-down * Math.PI * 0.5);
     ctx.translate(-x, -y);
-    ctx.globalAlpha = 1 - down * down * down;
     this.runner.draw(ctx, this.palette, speed, this.time, this.look);
     ctx.restore();
   }
@@ -445,7 +446,7 @@ export class Game {
     if (this.runner.alive) {
       this.runner.draw(ctx, this.palette, speed, this.time, this.look);
       this.drawAuras(ctx);
-    } else if (this.crash < CRASH_TIME) this.drawCrash(ctx, speed);
+    } else this.drawCrash(ctx, speed);
     this.particles.draw(ctx);
     this.fx.draw(ctx);
   }
