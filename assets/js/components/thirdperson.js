@@ -21,6 +21,8 @@ const INSET = 6;
 const SOFT = 4;
 const BUMP_Z = -10;
 const BUMP_X = 12;
+const WARY_TIME = 5;
+const STUMBLE_TIME = 0.4;
 const SHIFT = 10;
 const SLIDE_TIME = 0.55;
 const EYE_MIN = 120;
@@ -153,6 +155,8 @@ export class ThirdPersonGame {
     this.crash = 0;
     this.lane = 0;
     this.from = 0;
+    this.wary = 0;
+    this.stumble = 0;
     this.x = 0;
     this.camPos = 0;
     this.slideHeld = false;
@@ -263,9 +267,14 @@ export class ThirdPersonGame {
 
   bump(o) {
     if (o.z > BUMP_Z || this.from === this.lane || Math.abs(this.lane * LANE_W - this.x) < BUMP_X) return false;
+    if (this.wary > 0) return false;
     this.lane = this.from;
-    this.shake = this.reducedMotion ? 0 : 0.3;
-    audio.sfx('lane');
+    this.wary = WARY_TIME;
+    this.stumble = STUMBLE_TIME;
+    audio.sfx('shield');
+    try {
+      navigator.vibrate?.(25);
+    } catch {}
     return true;
   }
 
@@ -363,6 +372,8 @@ export class ThirdPersonGame {
     this.world.update(h, this.speed);
     this.x += (this.lane * LANE_W - this.x) * Math.min(1, SHIFT * h);
 
+    this.wary = Math.max(0, this.wary - h);
+    this.stumble = Math.max(0, this.stumble - h);
     this.slideTimer = Math.max(0, this.slideTimer - h);
     runner.setSlide(this.slideHeld || this.slideTimer > 0);
     let low = false;
@@ -510,12 +521,37 @@ export class ThirdPersonGame {
     drawRush(ctx, v, speed);
     this.particles.draw(ctx);
     this.fx.draw(ctx);
+    if (this.state !== 'over' && this.wary > 0) this.drawWarning(ctx);
     if (this.flash > 0) {
       ctx.globalAlpha = this.flash;
       ctx.fillStyle = this.palette.hazard;
       ctx.fillRect(-30, -30, v.w + 60, v.h + 60);
       ctx.globalAlpha = 1;
     }
+  }
+
+  drawWarning(ctx) {
+    const v = this.view;
+    const left = this.wary / WARY_TIME;
+    const size = clamp(v.w * 0.045, 17, 26);
+    const y = v.h * 0.3;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, this.wary * 2);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.font = `800 ${size}px ProductSansRegular, system-ui, sans-serif`;
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = 'rgba(30,20,0,0.75)';
+    ctx.fillStyle = '#ffd23f';
+    ctx.strokeText('Careful! One more bump and you are out', v.cx, y, v.w - 32);
+    ctx.fillText('Careful! One more bump and you are out', v.cx, y, v.w - 32);
+    const w = Math.min(180, v.w * 0.5);
+    ctx.fillStyle = 'rgba(30,20,0,0.55)';
+    ctx.fillRect(v.cx - w / 2, y + size, w, 6);
+    ctx.fillStyle = '#ffd23f';
+    ctx.fillRect(v.cx - w / 2, y + size, w * left, 6);
+    ctx.restore();
   }
 
   place(ctx, item) {
@@ -543,6 +579,7 @@ export class ThirdPersonGame {
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(k, k);
+    if (this.stumble > 0 && !this.reducedMotion) ctx.rotate(Math.sin((this.stumble / STUMBLE_TIME) * Math.PI * 3) * 0.16);
     if (!this.runner.alive) ctx.rotate(toppleAt(this.crash) * 1.5 * (this.lane > 0 ? -1 : 1));
     const lean = this.state === 'playing' ? clamp((this.lane * LANE_W - this.x) / (LANE_W * 0.6), -1, 1) : 0;
     const power = this.track.power;

@@ -101,6 +101,7 @@ The cards on the view screen run the real engines as previews (`assets/js/compon
   ```
 - Roadside: `roadside.js` draws world themed props (buildings, cacti, pines, palms, lollipops, crystals and so on) down both sides of the track, chosen per world in its `SETS` table and dimmed with the day and night cycle. `perspective.js` also draws rails and sleepers on each lane.
 - Camera: it follows the runner sideways with a small delay, without tilting the view or rising on jumps, so the surroundings stay steady. The camera height is set from the screen size so the runner always sits in the lower part of the view.
+- Side hits: steering into something alongside bounces you back once and shows a warning. A second side hit within `WARY_TIME` seconds ends the run.
 - Coins: `LaneSpawner.guide` puts a coin trail in a lane the new obstacles do not block, starting a little before them, so coins lead you to the safe lane. `snake` builds a trail that weaves between lanes, and `train` and `trainPair` add long carriages that must be dodged by changing lane.
 
 ## Announcements and releases
