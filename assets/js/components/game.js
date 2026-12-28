@@ -1,4 +1,5 @@
-import { Runner, toppleAt } from './runner.js';
+import { Runner } from './runner.js';
+import { drawDaze, fallPose } from './fall.js';
 import { World } from './world.js';
 import { Spawner } from './obstacles.js';
 import { Particles } from './particles.js';
@@ -261,13 +262,9 @@ export class Game {
     audio.sfx('hit');
     this.runner.knockDown();
     this.crash = 0;
+    this.thudded = false;
     this.coast = this.speed;
     this.shake = 0;
-    const cx = this.runner.x + 17;
-    const cy = this.runner.y - 22;
-    const burst = { s0: 120, s1: 420, l0: 0.5, l1: 1, z0: 3, z1: 8, gravity: 900 };
-    this.particles.emit(cx, cy, 24, { ...burst, color: this.bodyColor() });
-    this.particles.emit(cx, cy, 8, { ...burst, color: (this.look.skin && this.look.skin.scarf) || this.palette.scarf });
     try {
       navigator.vibrate?.(40);
     } catch {}
@@ -413,6 +410,12 @@ export class Game {
       if (this.state === 'over') {
         this.crash += dt;
         this.runner.fall(dt);
+        const pose = fallPose(this.crash);
+        this.runner.airK = this.reducedMotion ? 0 : pose.flail;
+        if (pose.landed && !this.thudded) {
+          this.thudded = true;
+          this.thud();
+        }
       }
       this.fx.update(dt, this.track.power);
       this.shake = Math.max(0, this.shake - dt * 2.5);
@@ -426,16 +429,31 @@ export class Game {
     requestAnimationFrame(this.frame);
   }
 
+  thud() {
+    this.particles.emit(this.runner.x - 24, this.groundY - 2, 14, {
+      a0: -3,
+      a1: -0.15,
+      s0: 40,
+      s1: 150,
+      l0: 0.3,
+      l1: 0.6,
+      z0: 2,
+      z1: 5,
+      color: this.world.p.dust
+    });
+  }
+
   drawCrash(ctx, speed) {
-    const down = toppleAt(this.crash);
+    const pose = fallPose(this.reducedMotion ? 1 : this.crash);
     const x = this.runner.x + 17;
     const y = this.runner.y;
     ctx.save();
-    ctx.translate(x, y - down * 14);
-    ctx.rotate(-down * Math.PI * 0.5);
+    ctx.translate(x - pose.back * 26, y - pose.hop * 20 - pose.tip * 16);
+    ctx.rotate(-pose.tip * Math.PI * 0.5);
     ctx.translate(-x, -y);
     this.runner.draw(ctx, this.palette, speed, this.time, this.look);
     ctx.restore();
+    drawDaze(ctx, x - pose.back * 26 - 36, y - 46, 17, this.time, this.crash);
   }
 
   drawAuras(ctx) {

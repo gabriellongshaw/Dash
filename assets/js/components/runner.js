@@ -19,15 +19,8 @@ const SPRING_D = 27;
 const FLIP_TIME = 0.42;
 const COYOTE = 0.08;
 
-export const CRASH_TIME = 0.6;
 
 const FALL_GRAVITY = 2400;
-
-export const toppleAt = t => {
-  const k = Math.min(1, t / CRASH_TIME);
-  if (k < 0.7) return (k / 0.7) ** 2;
-  return 1 - Math.sin(((k - 0.7) / 0.3) * Math.PI) * 0.07;
-};
 
 export const jumpTime = () => (2 * JUMP_SPEED) / GRAVITY;
 export const tempoAt = speed => Math.min(MAX_TEMPO, Math.max(1, speed / BASE_SPEED));
