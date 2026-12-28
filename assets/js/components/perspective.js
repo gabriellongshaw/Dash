@@ -1,11 +1,13 @@
 import { clamp, mixColor, parseColor, toCss } from '../core/utils.js';
 import { LANE_W } from './lanes.js';
 import { drawProp, propsFor, tone } from './roadside.js';
-import { circle, extrude, teeth } from './solids.js';
+import { circle, extrude } from './solids.js';
 import { shade } from './textures.js';
 
 export const NEAR = 8;
 export const FAR = 2800;
+const SAW_TEETH = 11;
+const SAW_YAW = 0.78;
 
 const FADE = 1100;
 const PROP_FADE = 1100;
@@ -569,34 +571,47 @@ function ring(ctx, v, hub, u, radius, colour) {
 
 const overhead = angle => Math.sin(angle) * 0.75 - Math.cos(angle) * 0.25;
 
+function sawProfile(radius, turn) {
+  const out = [];
+  const step = (Math.PI * 2) / SAW_TEETH;
+  for (let i = 0; i < SAW_TEETH; i++) {
+    const a = turn + i * step;
+    out.push([radius * 0.76, a], [radius, a + step * 0.78], [radius * 0.74, a + step * 0.84]);
+  }
+  return out;
+}
+
 function disc(ctx, v, o, radius) {
   const m = (o.x0 + o.x1) / 2;
-  const hub = { x: m, y: radius, z: o.z + o.d / 2, yaw: m >= v.x ? -0.5 : 0.5 };
+  const hub = { x: m, y: radius, z: o.z + o.d / 2, yaw: m >= v.x ? -SAW_YAW : SAW_YAW };
   if (hub.z - radius <= NEAR) return;
   const pal = v.pal;
-  const profile = teeth(radius, 10, o.spin);
-  const near = wheel(ctx, v, hub, -6, 6, profile, {
-    cap: pal.hazard,
-    edge: pal.hazardDark,
-    line: Math.max(1, v.F / hub.z),
-    side: i => (i % 3 === 0 ? pal.hazardLight : pal.hazardDark),
+  const night = v.night;
+  const profile = sawProfile(radius, o.spin);
+  const near = wheel(ctx, v, hub, -2, 2, profile, {
+    cap: tone('#dce4ee', night),
+    edge: tone('#56657a', night),
+    line: Math.max(1, (v.F / hub.z) * 0.9),
+    side: () => tone('#8d9bb0', night),
     light: i => overhead(profile[i][1])
   });
-  const face = near + Math.sign(near) * 0.6;
-  ring(ctx, v, hub, face, radius * 0.56, pal.hazardDark);
-  ring(ctx, v, hub, face, radius * 0.46, pal.hazard);
-  ctx.strokeStyle = pal.hazardLight;
-  ctx.lineWidth = Math.max(1, (v.F / hub.z) * 2.4);
-  ctx.beginPath();
+  const face = near + Math.sign(near) * 0.4;
+  ring(ctx, v, hub, face, radius * 0.66, tone('#b9c5d4', night));
+  ring(ctx, v, hub, face, radius * 0.61, tone('#e8eef5', night));
+  ctx.strokeStyle = tone('#56657a', night);
+  ctx.lineCap = 'round';
+  ctx.lineWidth = Math.max(1, (v.F / hub.z) * 2.2);
   for (let i = 0; i < 3; i++) {
     const a = o.spin + (i / 3) * Math.PI * 2;
-    const from = wheelPoint(v, hub, face, radius * 0.44, a);
-    const to = wheelPoint(v, hub, face, radius * 0.44, a + Math.PI);
-    ctx.moveTo(from[0], from[1]);
-    ctx.lineTo(to[0], to[1]);
+    ctx.beginPath();
+    for (let j = 0; j <= 4; j++) {
+      const p = wheelPoint(v, hub, face, radius * (0.34 + j * 0.065), a + j * 0.19);
+      ctx.lineTo(p[0], p[1]);
+    }
+    ctx.stroke();
   }
-  ctx.stroke();
-  ring(ctx, v, hub, face, radius * 0.16, pal.hazardLight);
+  ring(ctx, v, hub, face, radius * 0.27, pal.hazard);
+  ring(ctx, v, hub, face, radius * 0.11, pal.hazardLight);
 }
 
 function barrel(ctx, v, o, radius, lift) {

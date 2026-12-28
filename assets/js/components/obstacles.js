@@ -23,8 +23,7 @@ const SAW_R = 24;
 const SAW_EXTRA_BASE = 30;
 const SAW_EXTRA_RATE = 0.28;
 const SAW_BASE_SPEED = 300;
-const SAW_SPIN = 14;
-const SAW_SPIN_RATE = 0.06;
+const SAW_SPIN = 12;
 const BOUNCER_R = 15;
 const BOUNCER_EXTRA = 70;
 const BOUNCER_PERIOD = 0.85;
@@ -287,7 +286,7 @@ class Saw {
 
   tick(dt) {
     this.x -= this.extra * dt;
-    this.spin += dt * (SAW_SPIN + this.extra * SAW_SPIN_RATE);
+    this.spin += dt * SAW_SPIN;
   }
 
   box(g) {

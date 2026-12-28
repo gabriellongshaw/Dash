@@ -45,13 +45,3 @@ export const circle = (radius, steps, turn = 0) => Array.from({ length: steps },
   const a = turn + (i / steps) * TAU;
   return [radius, a];
 });
-
-export const teeth = (radius, count, turn = 0) => {
-  const out = [];
-  const step = TAU / count;
-  for (let i = 0; i < count; i++) {
-    const a = turn + i * step;
-    out.push([radius, a], [radius * 0.74, a + step * 0.3], [radius * 0.74, a + step * 0.72]);
-  }
-  return out;
-};

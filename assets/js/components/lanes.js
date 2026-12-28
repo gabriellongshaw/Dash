@@ -38,8 +38,7 @@ const SAW_BASE_SPEED = 300;
 const OVERTAKE_MARGIN = 40;
 const MAX_PUSH = 800;
 const RETRY_DISTANCE = 60;
-const SAW_SPIN = 6;
-const SAW_SPIN_RATE = 0;
+const SAW_SPIN = 11;
 const PACE_RATE = 0.5;
 const DENSITY = 0.6;
 const MISSILE_D = 46;
@@ -336,7 +335,7 @@ function saw(a, speed) {
     closing: extra,
     spin: rand(0, 6),
     tick(dt) {
-      this.spin += dt * (SAW_SPIN + extra * SAW_SPIN_RATE);
+      this.spin += dt * SAW_SPIN;
     }
   });
 }
