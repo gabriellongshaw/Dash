@@ -1018,6 +1018,27 @@ export function drawObstacle(ctx, v, o) {
     case 'spikes':
       spikes(ctx, v, o);
       break;
+    case 'ramp': {
+      const near = Math.max(o.z, NEAR);
+      const low = o.y1 * clamp((near - o.z) / o.d, 0, 1);
+      const side = (o.x0 + o.x1) / 2 >= v.x ? o.x0 : o.x1;
+      const face = (colour, points) => {
+        ctx.fillStyle = colour;
+        ctx.beginPath();
+        for (const [x, y, z] of points) ctx.lineTo(...sidePoint(v, x, y, z));
+        ctx.closePath();
+        ctx.fill();
+      };
+      face(v.train.side, [[side, 0, near], [side, low, near], [side, o.y1, z1], [side, 0, z1]]);
+      face(v.train.top, [[o.x0, low, near], [o.x1, low, near], [o.x1, o.y1, z1], [o.x0, o.y1, z1]]);
+      for (let i = 1; i < 6; i++) {
+        const za = o.z + (o.d * i) / 6;
+        if (za <= NEAR) continue;
+        const y = (o.y1 * i) / 6;
+        face(v.train.front, [[o.x0, y, za], [o.x1, y, za], [o.x1, y + 4, za + 6], [o.x0, y + 4, za + 6]]);
+      }
+      break;
+    }
     case 'train': {
       const drewFront = box(ctx, v, v.train, o.x0, o.x1, o.y0, o.y1, o.z, z1);
       roof(ctx, v, o, z1);

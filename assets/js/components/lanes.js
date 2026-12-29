@@ -15,6 +15,7 @@ const SPIKE_H = 18;
 const SPIKE_D = 30;
 const GATE_D = 28;
 const TRAIN_H = 128;
+const RAMP_D = 170;
 const COIN_GAP = 34;
 const ARC_COINS = 7;
 const WALL_COINS = 9;
@@ -297,6 +298,14 @@ const builders = {
     s.add(piece('train', a, a, 0, TRAIN_H, d, { half: TRAIN_HALF, closing: Math.random() < 0.4 ? 110 : 0 }), z);
     return d;
   },
+  ramp(s, z) {
+    const a = lane();
+    const d = randInt(300, 460);
+    s.add(piece('ramp', a, a, 0, TRAIN_H, RAMP_D, { half: TRAIN_HALF }), z);
+    s.add(piece('train', a, a, 0, TRAIN_H, d, { half: TRAIN_HALF }), z + RAMP_D, false);
+    for (let i = 1; i < Math.floor(d / COIN_GAP); i++) s.coin(a, z + RAMP_D + i * COIN_GAP, TRAIN_H + COIN_UP);
+    return RAMP_D + d;
+  },
   trainPair(s, z) {
     const open = lane();
     const d = randInt(240, 380);
@@ -344,14 +353,14 @@ function missile(a) {
 }
 
 const POOLS = [
-  ['crate', 'crate', 'crate', 'pair', 'spikes', 'spikes', 'gate', 'gate', 'wall', 'drone', 'barrier', 'coins', 'snake', 'train', 'train', 'train'],
-  ['crate', 'crate', 'pair', 'pair', 'spikes', 'spikes', 'gate', 'gate', 'gate', 'wall', 'wall', 'drone', 'drone', 'combo', 'droneCrate', 'barrier', 'coins', 'train', 'snake'],
-  ['crate', 'pair', 'spikes', 'gate', 'gate', 'wall', 'wall', 'double', 'drone', 'bobDrone', 'combo', 'combo', 'wallGate', 'wallGate', 'droneCrate', 'crateDrone', 'triple', 'roller', 'saw', 'saw', 'coins', 'train', 'trainPair', 'snake'],
-  ['pair', 'spikes', 'wideSpikes', 'gate', 'gate', 'wall', 'wall', 'double', 'bobDrone', 'bobDrone', 'combo', 'wallGate', 'wallGate', 'droneCrate', 'crateDrone', 'wallDrone', 'spikeDrone', 'triple', 'triple', 'roller', 'roller', 'saw', 'saw', 'missile', 'missile', 'field', 'coins', 'train', 'trainPair', 'snake'],
-  ['wideSpikes', 'wideSpikes', 'gate', 'wall', 'bobDrone', 'bobDrone', 'wallGate', 'wallGate', 'crateDrone', 'wallDrone', 'wallDrone', 'spikeDrone', 'triple', 'triple', 'roller', 'roller', 'gauntlet', 'gauntlet', 'gauntlet', 'saw', 'missile', 'missile', 'field', 'sawPair', 'fieldGate', 'train', 'trainPair'],
-  ['wideSpikes', 'bobDrone', 'bobDrone', 'wallGate', 'wallGate', 'crateDrone', 'wallDrone', 'spikeDrone', 'triple', 'roller', 'gauntlet', 'gauntlet', 'missile', 'missile', 'field', 'sawPair', 'sawGate', 'fieldGate', 'fieldDrone', 'missileCrate', 'missileSpikes', 'train', 'trainPair'],
-  ['wideSpikes', 'bobDrone', 'wallGate', 'wallDrone', 'spikeDrone', 'triple', 'gauntlet', 'gauntlet', 'marathon', 'marathon', 'missile', 'sawPair', 'sawGate', 'fieldGate', 'fieldDrone', 'missileCrate', 'missileSpikes', 'train', 'trainPair'],
-  ['wallDrone', 'spikeDrone', 'triple', 'gauntlet', 'marathon', 'marathon', 'marathon', 'sawPair', 'sawGate', 'fieldGate', 'fieldDrone', 'missileCrate', 'missileSpikes', 'train', 'trainPair']
+  ['crate', 'crate', 'crate', 'pair', 'spikes', 'spikes', 'gate', 'gate', 'wall', 'drone', 'barrier', 'coins', 'snake', 'train', 'train', 'ramp', 'ramp'],
+  ['crate', 'crate', 'pair', 'pair', 'spikes', 'spikes', 'gate', 'gate', 'gate', 'wall', 'wall', 'drone', 'drone', 'combo', 'droneCrate', 'barrier', 'coins', 'train', 'ramp', 'snake'],
+  ['crate', 'pair', 'spikes', 'gate', 'gate', 'wall', 'wall', 'double', 'drone', 'bobDrone', 'combo', 'combo', 'wallGate', 'wallGate', 'droneCrate', 'crateDrone', 'triple', 'roller', 'saw', 'saw', 'coins', 'train', 'trainPair', 'ramp', 'ramp', 'snake'],
+  ['pair', 'spikes', 'wideSpikes', 'gate', 'gate', 'wall', 'wall', 'double', 'bobDrone', 'bobDrone', 'combo', 'wallGate', 'wallGate', 'droneCrate', 'crateDrone', 'wallDrone', 'spikeDrone', 'triple', 'triple', 'roller', 'roller', 'saw', 'saw', 'missile', 'missile', 'field', 'coins', 'train', 'trainPair', 'ramp', 'ramp', 'snake'],
+  ['wideSpikes', 'wideSpikes', 'gate', 'wall', 'bobDrone', 'bobDrone', 'wallGate', 'wallGate', 'crateDrone', 'wallDrone', 'wallDrone', 'spikeDrone', 'triple', 'triple', 'roller', 'roller', 'gauntlet', 'gauntlet', 'gauntlet', 'saw', 'missile', 'missile', 'field', 'sawPair', 'fieldGate', 'train', 'trainPair', 'ramp', 'ramp'],
+  ['wideSpikes', 'bobDrone', 'bobDrone', 'wallGate', 'wallGate', 'crateDrone', 'wallDrone', 'spikeDrone', 'triple', 'roller', 'gauntlet', 'gauntlet', 'missile', 'missile', 'field', 'sawPair', 'sawGate', 'fieldGate', 'fieldDrone', 'missileCrate', 'missileSpikes', 'train', 'trainPair', 'ramp', 'ramp'],
+  ['wideSpikes', 'bobDrone', 'wallGate', 'wallDrone', 'spikeDrone', 'triple', 'gauntlet', 'gauntlet', 'marathon', 'marathon', 'missile', 'sawPair', 'sawGate', 'fieldGate', 'fieldDrone', 'missileCrate', 'missileSpikes', 'train', 'trainPair', 'ramp', 'ramp'],
+  ['wallDrone', 'spikeDrone', 'triple', 'gauntlet', 'marathon', 'marathon', 'marathon', 'sawPair', 'sawGate', 'fieldGate', 'fieldDrone', 'missileCrate', 'missileSpikes', 'train', 'trainPair', 'ramp', 'ramp']
 ];
 
 const OPENING = ['parked', 'crate', 'parked', 'gate', 'parked', 'spikes', 'parked', 'pair', 'parked'];

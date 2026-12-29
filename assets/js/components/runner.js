@@ -25,6 +25,7 @@ const FALL_GRAVITY = 2400;
 export const jumpTime = () => (2 * JUMP_SPEED) / GRAVITY;
 const SPEED_EASE = 0.3;
 const HANG_TIME = 1.2;
+const LEDGE = 12;
 export const tempoAt = speed => Math.min(MAX_TEMPO, Math.max(1, speed / BASE_SPEED) ** SPEED_EASE) / HANG_TIME;
 export const jumpReach = speed => (speed * jumpTime()) / tempoAt(speed);
 const DOUBLE_AT = 0.2;
@@ -51,6 +52,7 @@ export class Runner {
   reset(x, groundY) {
     this.x = x;
     this.groundY = groundY;
+    this.base = groundY;
     this.y = groundY;
     this.vy = 0;
     this.tempo = 1;
@@ -102,6 +104,18 @@ export class Runner {
     this.vis = Math.min(this.vis, 0.2);
     this.visV = Math.min(this.visV, -6);
     return first ? 'jump' : 'double';
+  }
+
+  setFloor(up) {
+    const y = this.base - up;
+    if (y === this.groundY) return;
+    this.groundY = y;
+    if (!this.grounded) return;
+    if (y - this.y > LEDGE) {
+      this.grounded = false;
+      this.vy = 0;
+      this.airTempo = 1;
+    } else this.y = y;
   }
 
   knockDown() {

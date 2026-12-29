@@ -46,6 +46,8 @@ const FAR_DENSITY = 2.2;
 const MAGNET_Z = 360;
 const MAGNET_PULL = 8;
 const ARC_REACH = 34;
+const EDGE = 16;
+const STEP_UP = 30;
 const PICKUP_CLEAR = 260;
 const DAZE_DELAY = 0.45;
 
@@ -412,8 +414,19 @@ export class ThirdPersonGame {
     return x + HALF > o.x0 + trim && x - HALF < o.x1 - trim;
   }
 
+  floorUnder(feet) {
+    let floor = 0;
+    for (const o of this.spawner.obstacles) {
+      if ((o.kind !== 'train' && o.kind !== 'ramp') || o.z > EDGE || o.z + o.d < 0 || !this.across(o, INSET)) continue;
+      const top = o.kind === 'ramp' ? o.y1 * clamp(-o.z / o.d, 0, 1) : o.y1;
+      if (feet >= top - STEP_UP) floor = Math.max(floor, top);
+    }
+    return floor;
+  }
+
   hits(o, lo, hi) {
     if (o.z > HIT_Z || o.z + o.d < -HIT_Z || !this.across(o, INSET)) return false;
+    if (o.kind === 'ramp') return lo < o.y1 * clamp(-o.z / o.d, 0, 1) - STEP_UP;
     return lo + SOFT < o.y1 && hi - SOFT > o.y0;
   }
 
@@ -450,6 +463,7 @@ export class ThirdPersonGame {
         break;
       }
     }
+    runner.setFloor(this.floorUnder(runner.base - runner.y));
     runner.update(h, this.speed, low);
     this.spawner.update(h, this.speed, this.dist);
     if (runner.slid) {
