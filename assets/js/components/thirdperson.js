@@ -45,6 +45,8 @@ const FAR_DENSITY = 2.2;
 const MAGNET_Z = 360;
 const MAGNET_PULL = 8;
 const ARC_REACH = 34;
+const HOP_TIME = 0.24;
+const HOP_H = 14;
 const EDGE = 16;
 const STEP_UP = 30;
 const PICKUP_CLEAR = 260;
@@ -151,6 +153,7 @@ export class ThirdPersonGame {
   }
 
   reset() {
+    this.hop = 1;
     this.dist = 0;
     this.coins = 0;
     this.slides = 0;
@@ -233,6 +236,7 @@ export class ThirdPersonGame {
     if (next === this.lane) return;
     this.from = this.lane;
     this.lane = next;
+    this.hop = 0;
     this.stumble = 0;
     this.track.lanes++;
     audio.sfx('lane');
@@ -491,6 +495,7 @@ export class ThirdPersonGame {
       this.camPos += (this.x * LOOK - this.camPos) * Math.min(1, CAM_RATE * dt);
       this.particles.update(dt);
       this.pops.update(dt);
+      this.hop = Math.min(1, this.hop + dt / HOP_TIME);
       const tilt = this.state === 'playing' ? clamp((this.lane * LANE_W - this.x) / (LANE_W * 0.6), -1, 1) : 0;
       this.lean += (tilt - this.lean) * Math.min(1, LEAN_RATE * dt);
       if (this.state === 'over') {
@@ -603,7 +608,8 @@ export class ThirdPersonGame {
     const k = this.scale();
     const x = v.cx + (this.x - this.camPos) * k;
     const y = this.feetY();
-    const lift = Math.max(0, -this.runner.y);
+    const hop = this.runner.grounded && !this.runner.sliding && !this.reducedMotion ? Math.sin(Math.PI * this.hop) : 0;
+    const lift = Math.max(0, -this.runner.y) + hop * HOP_H;
     ctx.save();
     ctx.globalAlpha = Math.max(0.08, 0.3 - lift / 600);
     ctx.fillStyle = '#000';
@@ -637,7 +643,12 @@ export class ThirdPersonGame {
       ctx.restore();
     };
     aura(false);
+    const airK = this.runner.airK;
+    this.runner.airK = Math.max(airK, hop * 0.7);
+    ctx.translate(0, -hop * HOP_H);
     this.runner.drawBack(ctx, this.palette, speed, this.time, this.look, lean);
+    ctx.translate(0, hop * HOP_H);
+    this.runner.airK = airK;
     aura(true);
     ctx.restore();
   }
