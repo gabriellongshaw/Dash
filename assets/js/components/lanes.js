@@ -379,8 +379,8 @@ export class LaneSpawner {
     return o;
   }
 
-  coin(a, z, up) {
-    this.coins.push({ x: a * LANE_W, z, up, taken: false, ph: z * 0.011 });
+  coin(a, z, up, arc = false) {
+    this.coins.push({ x: a * LANE_W, z, up, arc, taken: false, ph: z * 0.011 });
   }
 
   coinLine(a, z, count) {
@@ -393,13 +393,13 @@ export class LaneSpawner {
     const T = jumpTime();
     for (let i = 0; i < ARC_COINS; i++) {
       const t = (T * i) / (ARC_COINS - 1);
-      this.coin(a, zc + jumpReach(this.speed) * (t / T - 0.5), BODY_LIFT + jumpHeight(t));
+      this.coin(a, zc + jumpReach(this.speed) * (t / T - 0.5), BODY_LIFT + jumpHeight(t), true);
     }
   }
 
   ladderCoins(a, zc) {
     if (Math.random() > COIN_CHANCE) return;
-    for (const { t, up } of doubleJumpArc(WALL_COINS)) this.coin(a, zc + (this.speed / tempoAt(this.speed)) * t, up);
+    for (const { t, up } of doubleJumpArc(WALL_COINS)) this.coin(a, zc + (this.speed / tempoAt(this.speed)) * t, up, true);
   }
 
   update(dt, speed, dist) {

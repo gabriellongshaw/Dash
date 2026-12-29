@@ -23,7 +23,9 @@ const COYOTE = 0.08;
 const FALL_GRAVITY = 2400;
 
 export const jumpTime = () => (2 * JUMP_SPEED) / GRAVITY;
-export const tempoAt = speed => Math.min(MAX_TEMPO, Math.sqrt(Math.max(1, speed / BASE_SPEED)));
+const SPEED_EASE = 0.3;
+const HANG_TIME = 1.2;
+export const tempoAt = speed => Math.min(MAX_TEMPO, Math.max(1, speed / BASE_SPEED) ** SPEED_EASE) / HANG_TIME;
 export const jumpReach = speed => (speed * jumpTime()) / tempoAt(speed);
 const DOUBLE_AT = 0.2;
 const DOUBLE_PEAK = DOUBLE_AT + DOUBLE_JUMP_SPEED / GRAVITY;
