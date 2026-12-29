@@ -48,6 +48,9 @@ const ARC_REACH = 34;
 const HOP_TIME = 0.24;
 const HOP_H = 14;
 const CLIMB = 0.85;
+const EDGE_NUDGE = 0.3;
+const GRAZE_UP = 16;
+const GRAZE_SIDE = 16;
 const CLIMB_RATE = 6;
 const EDGE = 16;
 const STEP_UP = 30;
@@ -236,7 +239,12 @@ export class ThirdPersonGame {
   move(dir) {
     if (this.state !== 'playing') return;
     const next = clamp(this.lane + dir, -1, 1);
-    if (next === this.lane) return;
+    if (next === this.lane) {
+      this.x += dir * LANE_W * EDGE_NUDGE;
+      if (this.wary > 0) this.die();
+      else this.knock();
+      return;
+    }
     this.from = this.lane;
     this.lane = next;
     this.hop = 0;
@@ -292,13 +300,17 @@ export class ThirdPersonGame {
     if (o.z > BUMP_Z || this.from === this.lane || Math.abs(this.lane * LANE_W - this.x) < BUMP_X) return false;
     if (this.wary > 0) return false;
     this.lane = this.from;
+    this.knock();
+    return true;
+  }
+
+  knock() {
     this.wary = WARY_TIME;
     this.stumble = STUMBLE_TIME;
     audio.sfx('shield');
     try {
       navigator.vibrate?.(25);
     } catch {}
-    return true;
   }
 
   shieldBurst() {
@@ -368,7 +380,7 @@ export class ThirdPersonGame {
 
   across(o, inset = 0) {
     const x = this.x + (this.lane * LANE_W - this.x) * 0.5;
-    const trim = Math.min(inset, (o.x1 - o.x0) * 0.15);
+    const trim = Math.min(inset, (o.x1 - o.x0) * 0.4);
     return x + HALF > o.x0 + trim && x - HALF < o.x1 - trim;
   }
 
@@ -380,6 +392,11 @@ export class ThirdPersonGame {
       if (feet >= top - STEP_UP) floor = Math.max(floor, top);
     }
     return floor;
+  }
+
+  grazes(o, lo) {
+    const clipped = !this.runner.grounded && o.y1 - lo <= GRAZE_UP;
+    return clipped || !this.across(o, GRAZE_SIDE);
   }
 
   hits(o, lo, hi) {
@@ -441,6 +458,11 @@ export class ThirdPersonGame {
       if (o.kind === 'drone' && runner.sliding && o.z < REACH && o.z + o.d > -REACH && this.across(o)) o.slidUnder = true;
       if (this.hits(o, lo, hi)) {
         if (this.bump(o)) continue;
+        if (this.wary <= 0 && this.grazes(o, lo)) {
+          o.neutral = true;
+          this.knock();
+          continue;
+        }
         if (this.track.power.absorb()) {
           o.neutral = true;
           this.shieldBurst();
