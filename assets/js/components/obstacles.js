@@ -768,13 +768,13 @@ export class Spawner {
     const T = jumpTime();
     for (let i = 0; i < ARC_COINS; i++) {
       const t = (T * i) / (ARC_COINS - 1);
-      this.coins.push(new Coin(cx + jumpReach(this.speed) * (t / T - 0.5), BODY_LIFT + jumpHeight(t)));
+      this.coins.push(Object.assign(new Coin(cx + jumpReach(this.speed) * (t / T - 0.5), BODY_LIFT + jumpHeight(t)), { arc: true }));
     }
   }
 
   ladderCoins(cx) {
     if (Math.random() > 0.85) return;
-    for (const { t, up } of doubleJumpArc(WALL_COINS)) this.coins.push(new Coin(cx + (this.speed / tempoAt(this.speed)) * t, up));
+    for (const { t, up } of doubleJumpArc(WALL_COINS)) this.coins.push(Object.assign(new Coin(cx + (this.speed / tempoAt(this.speed)) * t, up), { arc: true }));
   }
 
   lowCoins(x, count) {

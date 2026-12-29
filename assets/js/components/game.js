@@ -14,6 +14,8 @@ import { RunStats } from './runstats.js';
 import { drawStrip } from './roadside.js';
 import { PICKUP_R, Pickup, PowerFx, drawBreak, drawMagnetAura, drawShieldAura } from './pickups.js';
 
+const ARC_REACH = 34;
+
 const MAGNET_RANGE = 320;
 const MAGNET_PULL = 9;
 const PICKUP_CLEAR = 90;
@@ -349,7 +351,8 @@ export class Game {
       if (c.taken) continue;
       const cb = { x: c.x - c.r, y: this.groundY - c.up - c.r, w: c.r * 2, h: c.r * 2 };
       const extra = c.pk && runner.sliding ? PICKUP_R + 9 : 0;
-      if (overlaps({ x: rb.x - 6, y: rb.y - 6 - extra, w: rb.w + 12, h: rb.h + 12 + extra }, cb)) {
+      const reach = c.arc && !runner.grounded ? ARC_REACH : 6;
+      if (overlaps({ x: rb.x - 6, y: rb.y - reach - extra, w: rb.w + 12, h: rb.h + reach * 2 + extra }, cb)) {
         c.taken = true;
         if (c.pk) {
           this.track.power.collect(c.pk);
