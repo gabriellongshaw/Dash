@@ -47,6 +47,7 @@ const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
 export class Ragdoll {
   constructor(start, boxes) {
+    this.front = start.killer && start.killer.z0 > -20 ? start.killer.z0 : Infinity;
     this.boxes = boxes;
     this.time = 0;
     this.clock = 0;
@@ -109,9 +110,9 @@ export class Ragdoll {
         vz = -(55 + h * 1.8);
         vy += 90;
       } else if (killer && killer.y0 >= 20) {
-        vz = p.y > killer.y0 - 8 ? -(h * 2.3) * pace : (150 - h * 3) * pace;
+        vz = -(30 + h * 1.6) * pace;
       } else if (killer && killer.y1 > LOW && killer.y1 <= 60) {
-        vz = (h * 6 - 45) * Math.sqrt(pace);
+        vz = -(20 + h * 1.2) * Math.sqrt(pace);
         vy += h * 3.4;
         vx += twist * (h / 16 - 1);
       } else {
@@ -160,7 +161,7 @@ export class Ragdoll {
       p.pz = p.z;
       p.x += vx;
       p.y += vy;
-      p.z += vz;
+      p.z = Math.min(p.z + vz, this.front);
       p.vx = vx;
       p.vy = vy;
       p.vz = vz;
