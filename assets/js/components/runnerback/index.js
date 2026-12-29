@@ -81,9 +81,9 @@ export function drawRunnerBack(r, ctx, pal, speed, time, look = {}, lean = 0) {
   const colors = (spec.paint || defaultPaint)(c);
 
   const run = 1 - air;
-  const bob = 3 * Math.cos(phase) ** 2 * run;
+  const bob = 4 * Math.cos(phase) ** 2 * run;
   const sway = Math.sin(phase) * 1.3 * run;
-  const tilt = Math.sin(phase) * 0.06 * run + lean * 0.08;
+  const tilt = Math.sin(phase) * 0.09 * run + lean * 0.08;
   const sx = 1 + r.squash * 0.45;
   const sy = 1 - r.squash * 0.45;
 

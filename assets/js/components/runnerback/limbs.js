@@ -12,7 +12,7 @@ export function armPose(side, za, g) {
   let ex = sx + side * lerp(8.5, 6.5, u);
   let ey = sy + lerp(9, 7.5, u);
   let hx = sx + side * lerp(6.5, -0.5, u);
-  let hy = sy + lerp(14.5, 4.5, u);
+  let hy = sy + lerp(16.5, 1, u);
 
   if (g.air > 0) {
     const f = clamp((g.fall + 1) / 2, 0, 1);
@@ -65,7 +65,7 @@ export function legPose(side, p, g) {
   const z = Math.cos(p);
   const lift = Math.max(0, -Math.sin(p));
   let fx = side * (5.6 + lift * 1.6);
-  let fy = -lift * 11 - Math.max(0, z) * 3.2;
+  let fy = -lift * 15 - Math.max(0, z) * 3.2;
   if (g.air > 0) {
     const f = clamp(g.fall, 0, 1);
     const ax = side * lerp(4.6, 8.5, f);
@@ -106,7 +106,7 @@ export function drawLeg(ctx, side, leg, hipY, g, c) {
   ctx.stroke();
   ctx.fillStyle = darken(c.leg, 0.06);
   dot(ctx, kx, ky, thigh / 2 - 0.4);
-  shoe(ctx, leg.fx, leg.fy, 1 - leg.z * 0.05, 6.4 + leg.lift * 1.6, 2.4 + leg.lift * 2, c);
+  shoe(ctx, leg.fx, leg.fy, 1 - leg.z * 0.05, 6.4 + leg.lift * 1.6, 2.4 + leg.lift * 4.5, c);
 }
 
 export function shoe(ctx, x, y, s, h, sole, c) {
