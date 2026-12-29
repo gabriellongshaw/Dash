@@ -541,7 +541,13 @@ export class ThirdPersonGame {
     for (const o of list) queue.push(o);
     for (const c of coins) if (!c.taken) queue.push(c);
     const lateral = item => (item.x0 === undefined ? 0 : Math.abs((item.x0 + item.x1) / 2 - this.camPos));
-    queue.sort((a, b) => b.z - a.z || lateral(b) - lateral(a));
+    const decks = list.filter(o => o.kind === 'train' || o.kind === 'ramp');
+    const order = item => {
+      if (item.kind) return item.z;
+      const deck = decks.find(o => item.x > o.x0 && item.x < o.x1 && item.z >= o.z && item.z <= o.z + o.d && item.up > (o.kind === 'train' ? o.y1 : 0));
+      return deck ? deck.z - 0.01 : item.z;
+    };
+    queue.sort((a, b) => order(b) - order(a) || b.z - a.z || lateral(b) - lateral(a));
     const behind = [];
     for (const item of queue) {
       if (item.z + (item.d || 0) <= 0) {

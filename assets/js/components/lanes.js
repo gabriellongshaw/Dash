@@ -69,6 +69,8 @@ const builders = {
     const open = lane();
     const h = pick([34, 44]);
     let first = true;
+    const roof = pick([-1, 0, 1].filter(a => a !== open));
+    for (let i = 1; i < Math.floor(d / COIN_GAP); i++) s.coin(roof, z + i * COIN_GAP, TRAIN_H + COIN_UP);
     for (let a = -1; a <= 1; a++) {
       if (a === open) continue;
       s.add(crateOf(a, a, CRATE_D, h), z, first);
@@ -295,7 +297,9 @@ const builders = {
   train(s, z) {
     const a = lane();
     const d = randInt(240, 420);
-    s.add(piece('train', a, a, 0, TRAIN_H, d, { half: TRAIN_HALF, closing: Math.random() < 0.4 ? 110 : 0 }), z);
+    const closing = Math.random() < 0.4 ? 110 : 0;
+    s.add(piece('train', a, a, 0, TRAIN_H, d, { half: TRAIN_HALF, closing }), z);
+    if (!closing) for (let i = 1; i < Math.floor(d / COIN_GAP); i++) s.coin(a, z + i * COIN_GAP, TRAIN_H + COIN_UP);
     return d;
   },
   ramp(s, z) {
