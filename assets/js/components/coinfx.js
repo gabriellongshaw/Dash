@@ -1,4 +1,4 @@
-const LIFE = 0.26;
+const LIFE = 0.12;
 
 export class CoinFx {
   constructor() {
@@ -23,11 +23,10 @@ export class CoinFx {
   draw(ctx, p) {
     for (const c of this.list) {
       const k = c.t / LIFE;
-      const lift = 1 - (1 - k) * (1 - k);
-      const r = c.r * (1 + Math.sin(Math.PI * k) * 0.25 - k * 0.3);
+      const r = c.r * (1 - k * 0.5);
       ctx.save();
-      ctx.translate(c.x, c.y - lift * c.r * 2);
-      ctx.globalAlpha = 1 - k * k;
+      ctx.translate(c.x, c.y);
+      ctx.globalAlpha = 1 - k;
       ctx.fillStyle = p.coin;
       ctx.beginPath();
       ctx.arc(0, 0, r, 0, Math.PI * 2);
