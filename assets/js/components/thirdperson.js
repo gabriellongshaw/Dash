@@ -1,7 +1,6 @@
 import { Runner } from './runner.js';
 import { drawDaze } from './fall.js';
-import { Ragdoll } from './ragdoll.js';
-import { drawRagdoll } from './runnerback/ragdoll.js';
+import { drawSit } from './runnerback/sit.js';
 import { CoinFx } from './coinfx.js';
 import { World } from './world.js';
 import { LaneSpawner, LANE_W } from './lanes.js';
@@ -162,7 +161,6 @@ export class ThirdPersonGame {
     this.shake = 0;
     this.flash = 0;
     this.crash = 0;
-    this.doll = null;
     this.lane = 0;
     this.from = 0;
     this.wary = 0;
@@ -309,33 +307,11 @@ export class ThirdPersonGame {
     this.shake = this.reducedMotion ? 0 : 0.35;
   }
 
-  tumble(killer) {
-    const runner = this.runner;
-    const solid = o => ({ kind: o.kind, x0: o.x0, x1: o.x1, y0: o.y0, y1: o.kind === 'gate' ? 400 : o.y1, z0: o.z, z1: o.z + o.d });
-    const near = this.spawner.obstacles.filter(o => o.z < 160 && o.z + o.d > -160);
-    const boxes = near.map(solid);
-    const doll = new Ragdoll({
-      x: this.x,
-      y: Math.max(0, -runner.y),
-      rise: clamp(-runner.vy, -500, 260),
-      drift: clamp((this.lane * LANE_W - this.x) * 5, -170, 170),
-      phase: runner.clock,
-      sliding: runner.sliding,
-      air: !runner.grounded,
-      speed: this.speed,
-      killer: killer && boxes[near.indexOf(killer)]
-    }, boxes);
-    if (this.reducedMotion) doll.update(3);
-    return doll;
-  }
-
-  die(killer) {
+  die() {
     this.state = 'over';
     audio.sfx('hit');
-    this.doll = this.tumble(killer);
     this.runner.knockDown();
     this.crash = 0;
-    this.thudded = false;
     this.coast = 0;
     this.shake = this.reducedMotion ? 0 : 0.45;
     this.flash = this.reducedMotion ? 0 : 0.2;
@@ -360,43 +336,18 @@ export class ThirdPersonGame {
     });
   }
 
-  project(p) {
-    const v = this.view;
-    const z = Math.max(this.back * 0.4, this.back + p.z);
-    const s = v.F / z;
-    return { x: v.cx + (p.x - this.camPos) * s, y: v.hy + (this.baseEye - p.y) * s, s, depth: Math.hypot(z, this.baseEye - p.y) };
-  }
-
-  thud() {
-    const { head, hl } = this.doll.points;
-    const at = this.project({ x: (head.x + hl.x) / 2, y: 0, z: (head.z + hl.z) / 2 });
-    this.particles.emit(at.x, at.y, 14, {
-      s0: 30,
-      s1: 130,
-      l0: 0.3,
-      l1: 0.6,
-      z0: 2,
-      z1: 6,
-      color: this.world.p.dust
-    });
-  }
-
   drawFallen(ctx) {
-    const points = Object.values(this.doll.points);
+    const scale = this.scale();
     ctx.save();
-    for (const p of [this.doll.points.head, this.doll.points.sl, this.doll.points.sr, this.doll.points.hl, this.doll.points.hr, this.doll.points.fl, this.doll.points.fr]) {
-      const at = this.project({ x: p.x, y: 0, z: p.z });
-      ctx.globalAlpha = clamp(0.16 - p.y / 500, 0.03, 0.16);
-      ctx.fillStyle = '#000';
-      ctx.beginPath();
-      ctx.ellipse(at.x, at.y, 11 * at.s, 4.5 * at.s, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    ctx.translate(this.view.cx + (this.x - this.camPos) * scale, this.feetY() + this.runner.y * scale);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 22, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    drawSit(ctx, this.palette, this.time, this.look, this.reducedMotion ? 1 : this.crash);
+    drawDaze(ctx, 0, -44, 17, this.time, this.crash - DAZE_DELAY);
     ctx.restore();
-    const head = drawRagdoll(ctx, this.doll, p => this.project(p), this.palette, this.time, this.look);
-    const top = Math.max(...points.map(p => p.y));
-    const crown = this.project({ x: this.doll.points.head.x, y: top + 20, z: this.doll.points.head.z });
-    drawDaze(ctx, head.x, Math.min(crown.y, head.y - 16 * head.s), 22 * head.s, this.time, this.crash - DAZE_DELAY);
   }
 
   scale() {
@@ -440,6 +391,7 @@ export class ThirdPersonGame {
     }
     if (this.state === 'over') {
       this.coast -= this.coast * Math.min(1, 6 * h);
+      runner.fall(h);
       this.world.update(h, this.coast);
       this.scroll += this.coast * h;
       return;
@@ -487,7 +439,7 @@ export class ThirdPersonGame {
           this.shieldBurst();
           continue;
         }
-        this.die(o);
+        this.die();
         return;
       }
     }
@@ -543,11 +495,6 @@ export class ThirdPersonGame {
       this.lean += (tilt - this.lean) * Math.min(1, LEAN_RATE * dt);
       if (this.state === 'over') {
         this.crash += dt;
-        this.doll.update(dt);
-        if (this.doll.impact > 90 && !this.thudded) {
-          this.thudded = true;
-          this.thud();
-        }
       }
       this.fx.update(dt, this.track.power);
       this.appear = Math.min(1, this.appear + dt * 2.5);
