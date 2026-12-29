@@ -45,7 +45,6 @@ const START_Z = 640;
 const FAR_DENSITY = 2.2;
 const MAGNET_Z = 360;
 const MAGNET_PULL = 8;
-const FRONT_Z = 240;
 const PICKUP_CLEAR = 260;
 const DAZE_DELAY = 0.45;
 
@@ -577,18 +576,17 @@ export class ThirdPersonGame {
     queue.sort((a, b) => b.z - a.z || lateral(b) - lateral(a));
     const behind = [];
     for (const item of queue) {
-      const coming = !item.kind && this.state !== 'over' && item.z < FRONT_Z && Math.abs(item.x - this.x) < LANE_W * 0.5;
-      if (coming || item.z + (item.d || 0) <= 0) {
+      if (item.z + (item.d || 0) <= 0) {
         behind.push(item);
         continue;
       }
       this.place(ctx, item);
     }
+    this.pops.draw(ctx, this.palette);
     if (this.runner.alive || this.state === 'over') this.drawRunner(ctx, speed);
     for (const item of behind) this.place(ctx, item);
     v.fade = 1;
     drawRush(ctx, v, speed);
-    this.pops.draw(ctx, this.palette);
     this.particles.draw(ctx);
     this.fx.draw(ctx);
     if (this.state !== 'over' && this.wary > 0) this.drawWarning(ctx);
