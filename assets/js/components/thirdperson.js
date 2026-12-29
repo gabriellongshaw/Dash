@@ -47,6 +47,8 @@ const MAGNET_PULL = 8;
 const ARC_REACH = 34;
 const HOP_TIME = 0.24;
 const HOP_H = 14;
+const CLIMB = 0.85;
+const CLIMB_RATE = 6;
 const EDGE = 16;
 const STEP_UP = 30;
 const PICKUP_CLEAR = 260;
@@ -153,6 +155,7 @@ export class ThirdPersonGame {
   }
 
   reset() {
+    this.camY = 0;
     this.hop = 1;
     this.dist = 0;
     this.coins = 0;
@@ -360,7 +363,7 @@ export class ThirdPersonGame {
 
   feetY() {
     const v = this.view;
-    return v.hy + (this.baseEye * v.F) / this.back;
+    return v.hy + ((this.baseEye + this.camY) * v.F) / this.back;
   }
 
   across(o, inset = 0) {
@@ -478,7 +481,7 @@ export class ThirdPersonGame {
       if (!runner.grounded) this.track.airCoins++;
       audio.sfx('coin');
       const k = this.view.F / (this.back + c.z);
-      this.pops.add(this.view.cx + (c.x - this.camPos) * k, this.view.hy + (this.baseEye - c.up) * k, 13 * k);
+      this.pops.add(this.view.cx + (c.x - this.camPos) * k, this.view.hy + (this.baseEye + this.camY - c.up) * k, 13 * k);
     }
     this.handlePowerEvents();
     this.emitScore();
@@ -495,6 +498,7 @@ export class ThirdPersonGame {
       this.camPos += (this.x * LOOK - this.camPos) * Math.min(1, CAM_RATE * dt);
       this.particles.update(dt);
       this.pops.update(dt);
+      this.camY += ((this.runner.base - this.runner.groundY) * CLIMB - this.camY) * Math.min(1, CLIMB_RATE * dt);
       this.hop = Math.min(1, this.hop + dt / HOP_TIME);
       const tilt = this.state === 'playing' ? clamp((this.lane * LANE_W - this.x) / (LANE_W * 0.6), -1, 1) : 0;
       this.lean += (tilt - this.lean) * Math.min(1, LEAN_RATE * dt);
@@ -525,7 +529,7 @@ export class ThirdPersonGame {
     const speed = this.state === 'over' ? this.coast : this.state === 'ready' ? 150 : this.speed;
     v.p = this.world.p;
     v.x = this.camPos;
-    v.eye = this.baseEye;
+    v.eye = this.baseEye + this.camY;
     v.time = this.time;
     v.back = this.back;
     v.scroll = this.scroll;
@@ -615,12 +619,13 @@ export class ThirdPersonGame {
     const x = v.cx + (this.x - this.camPos) * k;
     const y = this.feetY();
     const hop = this.runner.grounded && !this.runner.sliding && !this.reducedMotion ? Math.sin(Math.PI * this.hop) : 0;
-    const lift = Math.max(0, -this.runner.y) + hop * HOP_H;
+    const floor = this.runner.base - this.runner.groundY;
+    const lift = Math.max(0, this.runner.groundY - this.runner.y) + hop * HOP_H;
     ctx.save();
     ctx.globalAlpha = Math.max(0.08, 0.3 - lift / 600);
     ctx.fillStyle = '#000';
     ctx.beginPath();
-    ctx.ellipse(x, y, 20 * k * (1 - Math.min(0.4, lift / 400)), 5 * k, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, y - floor * k, 20 * k * (1 - Math.min(0.4, lift / 400)), 5 * k, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
     ctx.save();
