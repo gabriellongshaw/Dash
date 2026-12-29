@@ -51,7 +51,7 @@ const CLIMB = 0.85;
 const EDGE_NUDGE = 0.3;
 const GRAZE_UP = 16;
 const GRAZE_SIDE = 16;
-const CLIMB_RATE = 6;
+const CAM_SPRING = 9;
 const EDGE = 16;
 const STEP_UP = 30;
 const PICKUP_CLEAR = 260;
@@ -159,6 +159,8 @@ export class ThirdPersonGame {
 
   reset() {
     this.camY = 0;
+    this.camV = 0;
+    this.camLevel = 0;
     this.hop = 1;
     this.dist = 0;
     this.coins = 0;
@@ -373,6 +375,16 @@ export class ThirdPersonGame {
     return this.view.F / this.back;
   }
 
+  followHeight(dt) {
+    const { base, y, groundY, grounded } = this.runner;
+    const floor = base - groundY;
+    if (grounded) this.camLevel = floor;
+    else this.camLevel = Math.min(this.camLevel, Math.max(floor, base - y));
+    const pull = (this.camLevel * CLIMB - this.camY) * CAM_SPRING * CAM_SPRING - 2 * CAM_SPRING * this.camV;
+    this.camV += pull * dt;
+    this.camY += this.camV * dt;
+  }
+
   feetY() {
     const v = this.view;
     return v.hy + ((this.baseEye + this.camY) * v.F) / this.back;
@@ -520,7 +532,7 @@ export class ThirdPersonGame {
       this.camPos += (this.x * LOOK - this.camPos) * Math.min(1, CAM_RATE * dt);
       this.particles.update(dt);
       this.pops.update(dt);
-      this.camY += ((this.runner.base - this.runner.groundY) * CLIMB - this.camY) * Math.min(1, CLIMB_RATE * dt);
+      this.followHeight(dt);
       this.hop = Math.min(1, this.hop + dt / HOP_TIME);
       const tilt = this.state === 'playing' ? clamp((this.lane * LANE_W - this.x) / (LANE_W * 0.6), -1, 1) : 0;
       this.lean += (tilt - this.lean) * Math.min(1, LEAN_RATE * dt);
