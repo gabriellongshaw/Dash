@@ -9,6 +9,7 @@ export const FAR = 2800;
 const SAW_TEETH = 11;
 const SAW_SWING = 0.45;
 const SAW_STILL = 0.3;
+const SHADOW_LAYERS = 6;
 
 const FADE = 1100;
 const PROP_FADE = 1100;
@@ -582,9 +583,14 @@ function sawProfile(radius, turn) {
   return out;
 }
 
+function sawYaw(v, o) {
+  if (!v.reduced) return Math.sin(o.spin * 0.5) * SAW_SWING;
+  return (o.x0 + o.x1) / 2 >= v.x ? -SAW_STILL : SAW_STILL;
+}
+
 function disc(ctx, v, o, radius) {
   const m = (o.x0 + o.x1) / 2;
-  const yaw = v.reduced ? (m >= v.x ? -SAW_STILL : SAW_STILL) : Math.sin(o.spin * 0.5) * SAW_SWING;
+  const yaw = sawYaw(v, o);
   const hub = { x: m, y: radius, z: o.z + o.d / 2, yaw };
   if (hub.z - radius <= NEAR) return;
   const pal = v.pal;
@@ -722,6 +728,29 @@ function warn(ctx, v, o) {
   ctx.globalAlpha = 1;
 }
 
+function softShadow(ctx, v, x, z, rx, rz, yaw) {
+  const base = ctx.globalAlpha;
+  const sin = Math.sin(yaw);
+  const cos = Math.cos(yaw);
+  ctx.fillStyle = '#000';
+  for (let i = 0; i < SHADOW_LAYERS; i++) {
+    const grow = 1.5 - i * 0.17;
+    ctx.globalAlpha = base * 0.075;
+    ctx.beginPath();
+    for (let j = 0; j < 20; j++) {
+      const a = (j / 20) * Math.PI * 2;
+      const u = Math.cos(a) * rx * grow;
+      const w = Math.sin(a) * rz * grow;
+      const depth = Math.max(NEAR, z - u * sin + w * cos);
+      const k = v.F / depth;
+      ctx.lineTo(v.cx + (x + u * cos + w * sin - v.x) * k, v.hy + v.eye * k);
+    }
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.globalAlpha = base;
+}
+
 function shadow(ctx, v, o) {
   const m = (o.x0 + o.x1) / 2;
   let x0 = o.x0;
@@ -729,13 +758,12 @@ function shadow(ctx, v, o) {
   if (o.kind === 'missile') {
     x0 = m - 9;
     x1 = m + 9;
-  } else if (o.kind === 'saw' || o.kind === 'roller') {
-    const z = Math.max(o.z + o.d / 2, NEAR);
-    const k = v.F / z;
-    ctx.fillStyle = 'rgba(0,0,0,0.28)';
-    ctx.beginPath();
-    ctx.ellipse(v.cx + (m - v.x) * k, v.hy + v.eye * k, 22 * k, 6 * k, 0, 0, Math.PI * 2);
-    ctx.fill();
+  } else if (o.kind === 'saw') {
+    const yaw = sawYaw(v, o);
+    softShadow(ctx, v, m, o.z + o.d / 2, 9, 26, yaw);
+    return;
+  } else if (o.kind === 'roller') {
+    softShadow(ctx, v, m, o.z + o.d / 2, 24, 17, 0);
     return;
   }
   const dark = o.kind === 'drone' || o.kind === 'gate' || o.kind === 'missile' ? 0.1 : 0.2;
