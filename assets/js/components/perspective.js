@@ -39,11 +39,28 @@ export function makeView() {
   return { fade: 1, w: 0, h: 0, cx: 0, hy: 0, F: 1, eye: 38, x: 0, p: null, pal: null, hazard: null, pylon: null, props: null, cover: null, style: 'tiles', night: 0, time: 0, scroll: 0, speed: 0, reduced: false };
 }
 
+const roofShades = base => [mix(base, '#000000', 0.12), mix(base, '#ffffff', 0.45), mix(base, '#ffffff', 0.65), mix(base, '#ffffff', 0.3), mix(base, '#000000', 0.25)];
+
+const deckShades = (base, mid, pal) => ({
+  under: mix(mid, '#000000', 0.55),
+  brace: mix(mid, '#000000', 0.25),
+  base,
+  light: mix(base, '#ffffff', 0.2),
+  dark: mix(base, '#000000', 0.15),
+  groove: mix(base, '#000000', 0.45),
+  lip: mix(base, '#ffffff', 0.5),
+  rail: pal.hazard,
+  post: pal.hazardDark,
+  cap: pal.hazardLight
+});
+
 export function makeColors(pal, p) {
   return {
     hazard: { front: pal.hazard, top: pal.hazardLight, side: pal.hazardDark },
     gate: { front: pal.hazardDark, top: pal.hazard, side: pal.hazardDark },
     train: { front: pal.hazardDark, top: pal.hazardLight, side: pal.hazard },
+    roof: roofShades(mix(p.mid, pal.hazardDark, 0.2)),
+    deck: deckShades(mix(pal.hazardLight, p.mid, 0.55), p.mid, pal),
     pylon: { front: p.far, top: p.far, side: p.mid }
   };
 }
@@ -127,19 +144,68 @@ function box(ctx, v, c, x0, x1, y0, y1, z0, z1) {
   return true;
 }
 
+function panel(ctx, v, colour, points) {
+  ctx.fillStyle = colour;
+  ctx.beginPath();
+  for (const [x, y, z] of points) ctx.lineTo(...sidePoint(v, x, y, z));
+  ctx.closePath();
+  ctx.fill();
+}
+
 function roof(ctx, v, o, z1) {
   if (v.eye <= o.y1 || z1 <= NEAR) return;
-  const lift = { x: v.x, eye: v.eye - o.y1, cx: v.cx, hy: v.hy, F: v.F };
   const w = o.x1 - o.x0;
-  ctx.fillStyle = 'rgba(0,0,0,0.18)';
-  for (const at of [0.18, 0.82]) ground(ctx, lift, o.x0 + w * at - 2, o.x0 + w * at + 2, Math.max(o.z, NEAR), z1);
-  const end = Math.min(z1, o.z + 1400);
-  for (let z = o.z + 30; z + 26 < end; z += 110) {
-    if (z + 26 <= NEAR) continue;
-    ctx.fillStyle = 'rgba(0,0,0,0.22)';
-    ground(ctx, lift, o.x0 + w * 0.3, o.x1 - w * 0.3, Math.max(z, NEAR), z + 26);
-    ctx.fillStyle = 'rgba(255,255,255,0.4)';
-    ground(ctx, lift, o.x0 + w * 0.34, o.x1 - w * 0.34, Math.max(z + 5, NEAR), z + 21);
+  const cars = Math.max(1, Math.round((z1 - o.z) / CAR));
+  const len = (z1 - o.z) / cars;
+  for (let i = cars - 1; i >= 0; i--) {
+    const za = Math.max(o.z + i * len + 4, NEAR);
+    const zb = o.z + (i + 1) * len - 4;
+    if (zb <= za) continue;
+    const strip = (colour, from, to, rise0, rise1, near = za, far = zb) =>
+      panel(ctx, v, colour, [[o.x0 + w * from, o.y1 + rise0, near], [o.x0 + w * to, o.y1 + rise1, near], [o.x0 + w * to, o.y1 + rise1, far], [o.x0 + w * from, o.y1 + rise0, far]]);
+    strip(v.roof[0], 0, 0.14, 0, 6);
+    strip(v.roof[1], 0.14, 0.38, 6, 8);
+    strip(v.roof[2], 0.38, 0.62, 8, 8);
+    strip(v.roof[3], 0.62, 0.86, 8, 6);
+    strip(v.roof[4], 0.86, 1, 6, 0);
+    for (let z = za + 18; z + 8 < zb; z += 46) {
+      strip('rgba(30,40,60,0.28)', 0.14, 0.86, 8.5, 8.5, z, z + 5);
+      strip('rgba(255,255,255,0.65)', 0.14, 0.86, 9, 9, z + 5, z + 8);
+    }
+    strip(v.pal.hazard, 0.02, 0.07, 1.5, 3.5);
+    strip(v.pal.hazard, 0.93, 0.98, 3.5, 1.5);
+  }
+}
+
+function ramp(ctx, v, o, z1) {
+  const near = Math.max(o.z, NEAR);
+  const at = z => o.y1 * clamp((z - o.z) / o.d, 0, 1);
+  const w = o.x1 - o.x0;
+  const side = (o.x0 + o.x1) / 2 >= v.x ? o.x0 : o.x1;
+  const slope = (colour, from, to, za, zb, rise = 0) =>
+    panel(ctx, v, colour, [[o.x0 + w * from, at(za) + rise, za], [o.x0 + w * to, at(za) + rise, za], [o.x0 + w * to, at(zb) + rise, zb], [o.x0 + w * from, at(zb) + rise, zb]]);
+  panel(ctx, v, v.deck.under, [[side, 0, near], [side, at(near), near], [side, o.y1, z1], [side, 0, z1]]);
+  for (let i = 1; i < 4; i++) {
+    const z = o.z + (o.d * i) / 3.4;
+    if (z > near) panel(ctx, v, v.deck.brace, [[side, 0, z - 6], [side, at(z), z - 6], [side, at(z), z + 6], [side, 0, z + 6]]);
+  }
+  slope(v.deck.base, 0, 1, near, z1);
+  for (let i = 0; i < 9; i++) {
+    const za = o.z + (o.d * i) / 9;
+    const zb = za + o.d / 9;
+    if (za < near) continue;
+    slope(i % 2 ? v.deck.light : v.deck.dark, 0.08, 0.92, za, zb);
+    slope(v.deck.groove, 0.08, 0.92, za, za + 3, 0.5);
+    slope(v.deck.lip, 0.08, 0.92, za + 3, za + 6, 1);
+  }
+  for (const x of [o.x0, o.x1 - w * 0.09]) {
+    const from = (x - o.x0) / w;
+    slope(v.deck.rail, from, from + 0.09, near, z1, 3);
+    for (const z of [near, o.z + o.d / 2, z1 - 8]) {
+      if (z < near) continue;
+      panel(ctx, v, v.deck.post, [[x, at(z), z], [x + w * 0.09, at(z), z], [x + w * 0.09, at(z) + 30, z], [x, at(z) + 30, z]]);
+      panel(ctx, v, v.deck.cap, [[x, at(z) + 30, z], [x + w * 0.09, at(z) + 30, z], [x + w * 0.09, at(z) + 37, z], [x, at(z) + 37, z]]);
+    }
   }
 }
 
@@ -1019,24 +1085,7 @@ export function drawObstacle(ctx, v, o) {
       spikes(ctx, v, o);
       break;
     case 'ramp': {
-      const near = Math.max(o.z, NEAR);
-      const low = o.y1 * clamp((near - o.z) / o.d, 0, 1);
-      const side = (o.x0 + o.x1) / 2 >= v.x ? o.x0 : o.x1;
-      const face = (colour, points) => {
-        ctx.fillStyle = colour;
-        ctx.beginPath();
-        for (const [x, y, z] of points) ctx.lineTo(...sidePoint(v, x, y, z));
-        ctx.closePath();
-        ctx.fill();
-      };
-      face(v.train.side, [[side, 0, near], [side, low, near], [side, o.y1, z1], [side, 0, z1]]);
-      face(v.train.top, [[o.x0, low, near], [o.x1, low, near], [o.x1, o.y1, z1], [o.x0, o.y1, z1]]);
-      for (let i = 1; i < 6; i++) {
-        const za = o.z + (o.d * i) / 6;
-        if (za <= NEAR) continue;
-        const y = (o.y1 * i) / 6;
-        face(v.train.front, [[o.x0, y, za], [o.x1, y, za], [o.x1, y + 4, za + 6], [o.x0, y + 4, za + 6]]);
-      }
+      ramp(ctx, v, o, z1);
       break;
     }
     case 'train': {
