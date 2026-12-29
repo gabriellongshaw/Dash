@@ -32,7 +32,7 @@ const ACTIONS_PER_SECOND = 6;
 const MAGNET_COIN_SLACK = 1.35;
 
 const DAILY_RUN_COINS = 20000;
-const ANON_ACTIONS = new Set(['syncProfile', 'startRun', 'submitRun', 'doubleCoins', 'claimQuest', 'buyItem', 'upgradePowerup', 'claimLogin', 'viewProfile', 'listPosts', 'listReplies', 'listAnnouncements']);
+const ANON_ACTIONS = new Set(['syncProfile', 'startRun', 'submitRun', 'doubleCoins', 'claimQuest', 'buyItem', 'equip', 'upgradePowerup', 'claimLogin', 'viewProfile', 'listPosts', 'listReplies', 'listAnnouncements']);
 
 const DEFAULT_OWNED = ['skin:emerald', 'hat:none', 'char:bot', 'world:skyline'];
 
@@ -398,6 +398,18 @@ export function createApi({ db, verify, secret, now = () => Date.now(), adminEma
         const next = { ...profile, coins: profile.coins - item.price, owned: [...profile.owned, item.id] };
         tx.update(profileRef(user.uid), { coins: next.coins, owned: next.owned, updatedAt: FieldValue.serverTimestamp() });
         return { profile: view(next) };
+      });
+    },
+
+    async equip(user, body) {
+      const item = typeof body.id === 'string' ? findItem(body.id) : null;
+      if (!item) throw new Fail(404, 'unknown');
+      return db.runTransaction(async tx => {
+        const profile = await load(tx, user.uid);
+        if (!profile.owned.includes(item.id)) throw new Fail(409, 'owned');
+        const equipped = { ...profile.equipped, [item.id.split(':')[0]]: item.id };
+        tx.update(profileRef(user.uid), { equipped, updatedAt: FieldValue.serverTimestamp() });
+        return { profile: view({ ...profile, equipped }) };
       });
     },
 
