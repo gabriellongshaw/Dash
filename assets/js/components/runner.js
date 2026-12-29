@@ -23,12 +23,26 @@ const COYOTE = 0.08;
 const FALL_GRAVITY = 2400;
 
 export const jumpTime = () => (2 * JUMP_SPEED) / GRAVITY;
-export const tempoAt = speed => Math.min(MAX_TEMPO, Math.max(1, speed / BASE_SPEED));
+export const tempoAt = speed => Math.min(MAX_TEMPO, Math.sqrt(Math.max(1, speed / BASE_SPEED)));
+export const jumpReach = speed => (speed * jumpTime()) / tempoAt(speed);
+const DOUBLE_AT = 0.2;
+const DOUBLE_PEAK = DOUBLE_AT + DOUBLE_JUMP_SPEED / GRAVITY;
+
+export const doubleJumpArc = count => {
+  const base = JUMP_SPEED * DOUBLE_AT - (GRAVITY * DOUBLE_AT * DOUBLE_AT) / 2;
+  const fall = (DOUBLE_JUMP_SPEED + Math.sqrt(DOUBLE_JUMP_SPEED ** 2 + 2 * GRAVITY * base)) / GRAVITY;
+  return Array.from({ length: count }, (_, i) => {
+    const t = ((DOUBLE_AT + fall) * i) / (count - 1);
+    const u = t - DOUBLE_AT;
+    const up = u < 0 ? JUMP_SPEED * t - (GRAVITY * t * t) / 2 : base + DOUBLE_JUMP_SPEED * u - (GRAVITY * u * u) / 2;
+    return { t: t - DOUBLE_PEAK, up: BODY_LIFT + Math.max(0, up) };
+  });
+};
+
 export const jumpHeight = t => JUMP_SPEED * t - (GRAVITY * t * t) / 2;
 
 export class Runner {
   constructor() {
-    this.scaleTempo = true;
     this.reset(90, 0);
   }
 
@@ -69,7 +83,7 @@ export class Runner {
       return null;
     }
     const first = this.jumps === 0;
-    this.airTempo = this.scaleTempo ? this.tempo : 1;
+    this.airTempo = this.tempo;
     this.vy = -(first ? JUMP_SPEED : DOUBLE_JUMP_SPEED) * this.airTempo;
     this.jumps++;
     this.jumpCount++;
@@ -109,7 +123,7 @@ export class Runner {
 
   drop() {
     if (this.grounded) return;
-    this.vy = Math.max(this.vy, DROP_SPEED);
+    this.vy = Math.max(this.vy, DROP_SPEED * this.airTempo);
     this.diving = true;
     this.flip = 1;
   }
@@ -125,10 +139,10 @@ export class Runner {
 
     if (!this.grounded) {
       this.air += dt;
-      if (this.flip < 1) this.flip = Math.min(1, this.flip + dt / FLIP_TIME);
+      if (this.flip < 1) this.flip = Math.min(1, this.flip + (dt * this.airTempo) / FLIP_TIME);
       const gravity = GRAVITY * this.airTempo * this.airTempo * (this.slideHeld ? FAST_FALL : 1);
+      this.y += this.vy * dt + (gravity * dt * dt) / 2;
       this.vy += gravity * dt;
-      this.y += this.vy * dt;
       if (this.y >= this.groundY) {
         this.y = this.groundY;
         this.vy = 0;

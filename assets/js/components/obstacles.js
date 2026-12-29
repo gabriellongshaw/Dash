@@ -1,12 +1,9 @@
 import { pick, rand, randInt } from '../core/utils.js';
-import { BASE_SPEED, BODY_LIFT, jumpHeight, jumpTime } from './runner.js';
+import { BASE_SPEED, BODY_LIFT, doubleJumpArc, jumpHeight, jumpReach, jumpTime, tempoAt } from './runner.js';
 
 const SPIKE_W = 26;
-const ARC_COINS = 6;
-const WALL_GAP = 22;
-const WALL_CLEAR = 44;
-const WALL_LEAD = 60;
-const WALL_CROWN = [-29, -7, 0, -7, -29];
+const ARC_COINS = 7;
+const WALL_COINS = 9;
 const SPIKE_H = 28;
 const GATE_W = 40;
 const GATE_CLEARANCE = 36;
@@ -556,7 +553,7 @@ const builders = {
   },
   wall(s, x0, speed) {
     s.obstacles.push(new Crate(x0, WALL_W, WALL_H, s.hint('wall')));
-    s.ladderCoins(x0 + WALL_W / 2, WALL_H);
+    s.ladderCoins(x0 + WALL_W / 2);
     return WALL_W;
   },
   gate(s, x0) {
@@ -575,7 +572,7 @@ const builders = {
   wallGate(s, x0, speed) {
     const gap = speed * 1.05 + 90;
     s.obstacles.push(new Crate(x0, WALL_W, WALL_H, s.hint('wall')), new Gate(x0 + WALL_W + gap, s.hint('gate')));
-    s.ladderCoins(x0 + WALL_W / 2, WALL_H);
+    s.ladderCoins(x0 + WALL_W / 2);
     return WALL_W + gap + GATE_W;
   },
   drone(s, x0) {
@@ -620,7 +617,7 @@ const builders = {
   wallDrone(s, x0, speed) {
     const gap = speed * 1.05 + 90;
     s.obstacles.push(new Crate(x0, WALL_W, WALL_H, s.hint('wall')), new Drone(x0 + WALL_W + gap, Math.random() < 0.5));
-    s.ladderCoins(x0 + WALL_W / 2, WALL_H);
+    s.ladderCoins(x0 + WALL_W / 2);
     return WALL_W + gap + DRONE_W;
   },
   spikeDrone(s, x0, speed) {
@@ -750,6 +747,7 @@ export class Spawner {
   }
 
   reset(hints) {
+    this.speed = BASE_SPEED;
     this.obstacles = [];
     this.coins = [];
     this.travel = 0;
@@ -765,23 +763,18 @@ export class Spawner {
     return HINTS[kind];
   }
 
-  crown(cx, base, lifts) {
-    const half = (lifts.length - 1) / 2;
-    lifts.forEach((lift, i) => this.coins.push(new Coin(cx + (i - half) * WALL_GAP, base + lift)));
-  }
-
   jumpCoins(cx) {
     if (Math.random() > 0.85) return;
     const T = jumpTime();
     for (let i = 0; i < ARC_COINS; i++) {
-      const t = T * (0.1 + (0.8 * i) / (ARC_COINS - 1));
-      this.coins.push(new Coin(cx + BASE_SPEED * (t - T / 2), BODY_LIFT + jumpHeight(t)));
+      const t = (T * i) / (ARC_COINS - 1);
+      this.coins.push(new Coin(cx + jumpReach(this.speed) * (t / T - 0.5), BODY_LIFT + jumpHeight(t)));
     }
   }
 
-  ladderCoins(cx, wallH) {
+  ladderCoins(cx) {
     if (Math.random() > 0.85) return;
-    this.crown(cx + WALL_LEAD, wallH + WALL_CLEAR, WALL_CROWN);
+    for (const { t, up } of doubleJumpArc(WALL_COINS)) this.coins.push(new Coin(cx + (this.speed / tempoAt(this.speed)) * t, up));
   }
 
   lowCoins(x, count) {
@@ -790,6 +783,7 @@ export class Spawner {
   }
 
   update(dt, speed, dist, viewW) {
+    this.speed = speed;
     const dx = speed * dt;
     for (let i = this.obstacles.length - 1; i >= 0; i--) {
       const o = this.obstacles[i];
@@ -817,6 +811,7 @@ export class Spawner {
   }
 
   spawn(speed, dist, viewW) {
+    this.speed = speed;
     const tier = tierOf(dist);
     const kind = this.intro.length ? this.intro.shift() : pick(POOLS[tier]);
     const width = builders[kind](this, viewW + 60, speed);
