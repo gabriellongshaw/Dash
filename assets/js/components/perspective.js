@@ -28,6 +28,7 @@ const PROP_ROWS = [
 const COVER_ROW = { gap: 52, salt: 4177 };
 const ARCH_GAP = 1500;
 const ARCH_Y = 400;
+const ARCH_NEAR = 20;
 const ARCH_X = ROAD_HALF + 30;
 const FLAGS = ['#f43f5e', '#facc15', '#38bdf8', '#34d399', '#f8fafc'];
 const STRIPE = 100;
@@ -453,7 +454,7 @@ export function drawRoad(ctx, v) {
     }
   }
   const first = ARCH_GAP - (v.scroll % ARCH_GAP);
-  for (let z = first; z < FAR; z += ARCH_GAP) if (z > 260) list.push({ z, arch: true });
+  for (let z = first; z < FAR; z += ARCH_GAP) if (z > ARCH_NEAR) list.push({ z, arch: true });
   list.sort((a, b) => b.z - a.z);
   for (const it of list) {
     o.r = ((it.hsh >>> 8) % 1000) / 1000;
